@@ -541,7 +541,6 @@ html.chrome-hidden .taskbar {
 
 .tb-section { display: flex; align-items: center; gap: var(--sp-1); min-width: 0; }
 .tb-left { justify-content: flex-start; }
-.tb-center { display: none; }
 .tb-right { justify-content: flex-end; justify-self: end; gap: 1px; }
 
 .tb-btn {
@@ -614,35 +613,6 @@ html.chrome-hidden .taskbar {
   background: var(--n-4);
   color: var(--ink-3);
 }
-
-.task-app {
-  position: relative;
-  width: 34px;
-  height: 34px;
-  border-radius: var(--r-md);
-  display: grid;
-  place-items: center;
-  color: var(--ink-2);
-  border: 1px solid transparent;
-  transition: background var(--dur-1), color var(--dur-1);
-  flex: none;
-}
-.task-app:hover { background: var(--n-4); }
-.task-app.active { background: var(--n-4); border-color: var(--n-line); color: var(--ink-1); }
-.task-app.minimized { opacity: .55; }
-
-.task-indicator {
-  position: absolute;
-  bottom: 3px;
-  width: 4px;
-  height: 2px;
-  border-radius: var(--r-pill);
-  background: var(--ink-3);
-  opacity: .9;
-  transition: width var(--dur-2) var(--ease), background var(--dur-2), opacity var(--dur-1);
-}
-.task-app.active .task-indicator { width: 12px; background: var(--accent); }
-.task-app.minimized .task-indicator { width: 4px; opacity: .5; }
 
 .battery-btn { gap: var(--sp-1); }
 .battery-label {

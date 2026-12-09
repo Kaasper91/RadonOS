@@ -104,7 +104,8 @@ function contrastRatio(a, b) {
 /** Light mode needs a darker accent: violet at full strength is 2.4:1 on white. */
 function readableOnLight(rgb) {
   let out = rgb;
-  for (let i = 0; i < 12 && contrastRatio(out, [242, 243, 245]) < 4.5; i += 1) {
+  // Measured against the light `--n-1` surface (#f3f3f4), not pure white.
+  for (let i = 0; i < 12 && contrastRatio(out, [243, 243, 244]) < 4.5; i += 1) {
     out = out.map((value) => Math.round(value * .9));
   }
   return out;

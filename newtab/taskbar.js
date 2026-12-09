@@ -29,7 +29,6 @@ export function createTaskbar({ wm, desktop, widgets }) {
   const startSearch = $('#start-search');
   const startApps = $('#start-apps');
   const startResults = $('#start-results');
-  const taskbarApps = $('#taskbar-apps');
   const trayDot = $('#tray-dot');
   const clockTime = $('#clock-time');
   const clockDate = $('#clock-date');
@@ -120,45 +119,6 @@ export function createTaskbar({ wm, desktop, widgets }) {
     }
   }
   void initBattery();
-
-  /* ------------------------------------------------------------- windows */
-  function syncWindows() {
-    const windows = wm.list();
-    taskbarApps.innerHTML = '';
-    for (const win of windows) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = `task-app running${win.active ? ' active' : ''}${win.minimized ? ' minimized' : ''}`;
-      button.style.setProperty('--task-color', win.color);
-      button.dataset.windowId = win.id;
-      button.title = `${win.title}${win.minimized ? ' (minimized)' : ''}`;
-      button.innerHTML = `${icon(win.icon, { size: 19 })}<span class="task-indicator"></span>`;
-      button.addEventListener('click', () => {
-        playClick();
-        wm.toggleMinimize(win.id);
-      });
-      button.addEventListener('contextmenu', (event) => {
-        event.preventDefault();
-        showContextMenu([
-          {
-            label: win.minimized ? 'Restore' : (win.active ? 'Minimize' : 'Focus'),
-            iconName: win.minimized ? 'restore' : 'minimize',
-            action: () => (win.minimized ? wm.restore(win.id) : (win.active ? wm.minimize(win.id) : wm.focus(win.id))),
-          },
-          {
-            label: win.maximized ? 'Restore size' : 'Maximize',
-            iconName: win.maximized ? 'restore' : 'maximize',
-            action: () => wm.toggleMaximize(win.id),
-          },
-          { separator: true },
-          { label: 'Close window', iconName: 'close', danger: true, action: () => wm.close(win.id) },
-        ], event.clientX, event.clientY - 8);
-      });
-      taskbarApps.appendChild(button);
-    }
-  }
-  wm.subscribe(syncWindows);
-  syncWindows();
 
   /* ------------------------------------------------------------- toasts */
   function pushNotification(entry) {

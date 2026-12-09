@@ -342,7 +342,7 @@ const SCENARIOS = [
       wm.focus(w.id);
       const refocused = wm.activeId === w.id;
 
-      const button = document.querySelector('.task-app[data-window-id="' + w.id + '"]');
+      const button = document.querySelector('.dock-item[data-app-id="' + w.appId + '"]');
       button.click();
       await new Promise((r) => setTimeout(r, 260));
       const minimized = w.minimized && w.el.style.display === 'none';
@@ -367,7 +367,7 @@ const SCENARIOS = [
         [!report.restored.flag && report.restored.width < 1200, `restored to ${report.restored.width}px`],
         [report.focusOrder.active, 'new window took focus (z-order)'],
         [report.refocused, 'clicking the first window refocused it'],
-        [report.minimized, 'taskbar click minimized the window'],
+        [report.minimized, 'dock click minimized the window'],
         [report.backAgain, 'second click restored it'],
       ];
     },

@@ -175,7 +175,7 @@ the site to a new domain — export from **Settings → Storage** beforehand if 
 | Symptom | Fix |
 | --- | --- |
 | `https://<user>.github.io/RadonOS/` returns 404 | Pages is not enabled yet: **Settings → Pages → Source: GitHub Actions**, then re-run the `Deploy to GitHub Pages` workflow (a new push works too). |
-| The hosted site still shows an older build | Check the latest `Deploy to GitHub Pages` run in the Actions tab; Pages serves the last successful deployment. |
+| The hosted site still shows an older build | Check the latest `Deploy to GitHub Pages` run in the Actions tab; Pages serves the last successful deployment. GitHub Pages caches CSS and JavaScript for up to 10 minutes, so hard-refresh with `Ctrl`/`Cmd`+`Shift`+`R`. A saved appearance also keeps your old accent and dock position until you change it in **Settings → Appearance** or **Settings → Desktop**. |
 | New tabs still show the old page | Another extension is overriding the new tab page (e.g. a theme or a search extension). Disable it, or use step 5 above. |
 | `Service worker (Inactive)` in `chrome://extensions` | Normal for MV3: it starts on demand. Click *Inspect views → service worker* to see its console. |
 | Nothing appears after editing files | Click the ↻ **Reload** button on the RadonOS card in the extensions page. |
@@ -330,17 +330,17 @@ wm.list() · wm.findByApp(appId) · wm.activeId · wm.subscribe(handler) · wm.w
 
 ## Verification
 
-Everything below is runnable and was executed against this tree.
+Everything below is runnable. The structural, service-worker, platform and hosted-build rows were run against this tree; the two end-to-end rows need a local Chromium.
 
 | Suite | Command | Coverage |
 | --- | --- | --- |
 | Structural | `npm run validate` | Every project file (75 at the time of writing); manifest parses, MV3 version, required permissions, every manifest/HTML/ES-module reference resolves, no inline handlers, `javascript:` URLs, `eval` or `new Function`. |
 | Service worker | `npm run test:sw` | 24 checks against a chrome.* stub: install defaults, alarm + badge clock, four context menus, link/bookmark hand-off, `GET_TABS` filtering, `OPEN_APP`, `NOTIFY`, `SAVE_BOOKMARK` (incl. idempotency), the frame-header rule (removes `X-Frame-Options`/CSP for RadonOS-initiated sub-frames only) and the `FRAME_UNLOCK` report that reads it back without rewriting it, linked popup windows (open at the RadonOS window bounds, resize, close), unknown messages, command and toolbar entry points. |
 | Platform layer | `npm run test:platform` | 20 checks covering both branches of `shared/platform.js`: chrome.storage round-trips and change events, tab search/query/open, runtime messaging, extension URL building; then the localStorage/BroadcastChannel fallback used by the dev server. |
-| End-to-end | `npm run e2e:web` | 21 scenario groups in a real headless Chromium driving the actual UI: shell boot, Files listing, Notepad file load, Terminal commands creating real files, window drag/resize/maximize/minimize/focus/work-area clamping, start-menu search across apps/actions/files, tray calendar + notifications + theme persistence + lock screen, full VFS round-trip (create/rename/trash/restore/search), every Settings category drill-down and back, Browser embed detection + linked-window sizing, Media library + transport, window tiling (halves/quadrants/thirds + `Alt`+`Shift` shortcut), **command-bar ranking/execution/`Super`+`Space`**, **control-center palette + top dock + glass blur persistence**, **storageManager + radonpkg round-trip**, **Terminal `uname`/`vfs`/`radonpkg`**, and session restore after a reload. |
+| End-to-end | `npm run e2e:web` | 17 scenario groups in a real headless Chromium driving the actual UI: shell boot, Files listing, Notepad file load, Terminal commands creating real files, window drag/resize/maximize/minimize/focus/work-area clamping, start-menu search across apps/actions/files, tray calendar + notifications + theme persistence + lock screen, full VFS round-trip (create/rename/trash/restore/search), every Settings category drill-down and back, Browser embed detection + linked-window sizing, Media library + transport, window tiling (halves/quadrants/thirds + `Alt`+`Shift` shortcut), **command-bar ranking/execution/`Super`+`Space`**, **control-center palette + top dock + glass blur persistence**, **storageManager + radonpkg round-trip**, **Terminal `uname`/`vfs`/`radonpkg`**, and session restore after a reload. |
 | Hosted build | `npm run site:test` | 65 checks against a running GitHub Pages build: the `/` redirect document (and its no-JS fallback), the redirect script resolving the desktop **and keeping `?app=`/hash** (executed against stubs, not just grepped), `404.html` references loading **from a deep path**, trailing-slash directory redirects, POST rejection, 404s, every document and every referenced asset (status + MIME), no root-absolute URLs outside the site prefix, no `chrome-extension://` links, no tooling/keys/maps/Worker leftovers, and `.nojekyll` present. |
 | Deployed | `node tools/site-test.mjs <origin>` | The same 65 checks against a live origin, e.g. `https://kaasper91.github.io/RadonOS`. |
-| End-to-end | `node tools/e2e.mjs --url=<origin>` | The full 16-group UI suite in headless Chromium against a live origin: no console errors, CSP enforced (inline script injection blocked). |
+| End-to-end | `node tools/e2e.mjs --url=<origin>` | The full 17-group UI suite in headless Chromium against a live origin: no console errors, CSP enforced (inline script injection blocked). |
 
 The e2e harness is dependency-free: it launches your installed Chromium with the remote debugging port,
 speaks CDP over Node's built-in `WebSocket`, and fails the process when any assertion or page error appears.

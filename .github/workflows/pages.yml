@@ -1,5 +1,5 @@
 # Builds the hosted flavour of RadonOS and publishes `site/dist` to GitHub Pages
-# at https://goodgamescontact12345-wq.github.io/RadonOS/.
+# at https://kaasper91.github.io/RadonOS/.
 #
 # One-time setup: Settings → Pages → Build and deployment → Source:
 # "GitHub Actions". After that every push to main re-deploys automatically.
