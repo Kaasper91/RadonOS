@@ -12,12 +12,12 @@ Manifest V3 · zero runtime dependencies · offline-first · works in Chrome, Ed
 
 ---
 
-RadonOS was built as from a youtube video i saw where someone built a basic operating system in a browser, i decided to expand on it, a lot.
+RadonOS started from a YouTube video where someone built a basic operating system in a browser. I decided to expand on it, a lot.
 
 Nothing leaves your machine. There is no backend, no account, no telemetry and no remote asset:
 every icon, sound and wallpaper gradient is generated locally.
 
-**[Try it without installing anything →](https://goodgamescontact12345-wq.github.io/RadonOS/)** the same
+**[Try it without installing anything →](https://kaasper91.github.io/RadonOS/)** the same
 desktop, published as a static app on GitHub Pages (see [Hosted version](#hosted-version)).
 
 ## Contents
@@ -38,7 +38,7 @@ desktop, published as a static app on GitHub Pages (see [Hosted version](#hosted
 | --- | --- |
 | **Desktop** | Wallpaper engine (8 gradients, custom image URL, uploaded image stored in IndexedDB, dim + blur), draggable auto-snapping icon grid, marquee selection, right-click menus, "new shortcut"/"new note", sort and refresh, drag-and-drop file import into `Downloads`. |
 | **Window manager** | Floating windows with drag, 8-way resize, maximise/restore (double-click the title bar), edge snapping (left/right/top), **tiling layouts** (halves, quadrants, thirds, centred) via API, commands and `Alt`+`Shift` shortcuts, minimise with animation, z-order focus, keyboard cycling, per-app minimum sizes, and session restore after a reload. |
-| **Taskbar** | Start button, search, running-app buttons with live status indicators, show-desktop strip, system tray (performance popover, volume with Web Audio master gain, Battery API status, theme toggle, notification centre) and a live clock with a month calendar. |
+| **Top panel** | Applications menu, search, the dock with running-app indicators, show-desktop strip, system tray (performance popover, volume with Web Audio master gain, Battery API status, theme toggle, notification centre) and a live clock with a month calendar. |
 | **Start menu** | Pinned app grid plus a unified search over apps, actions, **files in the virtual file system** and your real browser tabs (extension mode). Footer with user, settings, about, lock and restart. |
 | **Command bar** | `Super`+`Space` (or `Ctrl`/`Cmd`+`K`, or just `>`) opens a spotlight that searches open windows, apps, 16 system commands, files and the web in one ranked list — fuzzy matching, grouped results, `↑`/`↓`/`Tab`/`↵`, single-key execution. |
 | **Control center** | Quick settings from the tray: brightness (overlay, not a filter), glass blur + saturation, master volume, theme and palette, dock placement/alignment, reduce motion, clock options. Sliders preview live and persist once per gesture. |
@@ -49,18 +49,18 @@ desktop, published as a static app on GitHub Pages (see [Hosted version](#hosted
 | **radonpkg** | A real (offline) package manager: `radonpkg search|install|remove|list|info` installs six CLI tools (`json`, `base64`, `uuid`, `hash`, `sysmon`, `tidy`), writes a manifest to `/System/Packages`, and retires the command again on removal. |
 | **Browser** | Tabs, each with its own frame and history, so switching never reloads a page and `Alt`+`T` / `Alt`+`W` add and close them; address bar with search fallback, per-tab back/forward, quick-link home screen, bookmark saving, and real embedding for frame-blocking sites: in the extension a `declarativeNetRequest` rule drops `X-Frame-Options` / CSP `frame-ancestors` from frames RadonOS itself opened (`shared/framePolicy.js`), so Google, YouTube or GitHub load in the window; where those headers cannot be stripped, a **linked browser window** takes over at the RadonOS window's size and position, the RadonOS window steps out of the desktop while that page is elsewhere and comes back when the site window closes (`shared/embedWindow.js`). |
 | **Media** | Playlist from `/Music` and `/Videos`, audio player with a canvas visualiser (Web Audio analyser, synthesised fallback for CORS-restricted streams), video element, stream URLs, YouTube embeds, shuffle/repeat/volume/seek. Repeat cycles off → playlist → this song, and the button switches to a `1` glyph (`repeat-one`) while it loops one track. |
-| **Shell** | One glass taskbar along the bottom: Applications button and search on the left, the dock (pinned apps plus whatever runs, with running and active indicators) in the middle, and the tray, clock and show-desktop button on the right. Gradient app tiles, blurred window chrome, and draggable sticky notes that live on the wallpaper. |
+| **Shell** | A flat top panel, Linux-style: Applications menu and search on the left, the dock (pinned apps plus whatever runs, with running and active indicators) in the middle, and the tray, monospace clock and show-desktop button on the right. Dark window headerbars, monochrome app glyphs and draggable sticky notes that live on the wallpaper. |
 | **Apps** | Twelve apps in total: Files, Browser, Terminal, Notepad, Media and Settings plus **Calculator** (own expression parser, CSP-safe), **Clock** (world clocks + stopwatch), **Calendar** (a note per day), **Notes** (pin any note to the desktop), **System Monitor** (windows, heap, storage) and **Help** (live shortcut list, apps, tips). |
 | **Desktop editing** | Right-click the wallpaper for New shortcut, New note, Sort icons and Restore app icons; icons drag to reorder, a right-click on an app icon removes it from the desktop, and sticky notes drag, edit in place and delete on their own. |
-| **Settings** | Five categories that drill into subcategory pages with a breadcrumb and circular back button. Appearance (theme dark/light/auto, 8 accents + custom colour, 4 palettes, liquid-glass blur/saturation/brightness, wallpaper presets/URL/upload, dim/blur, lock screen clock/session details/dimming/start lock and an optional password), Desktop (widgets, weather city + units, icon labels, layout reset, dock position + app-strip alignment, boot animation, reduced motion), System (user name, clock format, badge clock, sounds and volume, lock/restart), Storage (usage bars, JSON export/import, trash cleanup, reset, full erase) and About (runtime stats, shortcuts, features). |
+| **Settings** | Five categories that drill into subcategory pages with a breadcrumb and circular back button. Appearance (theme dark/light/auto, 9 accents + custom colour, 4 palettes, liquid-glass blur/saturation/brightness, wallpaper presets/URL/upload, dim/blur, lock screen clock/session details/dimming/start lock and an optional password), Desktop (widgets, weather city + units, icon labels, layout reset, dock position + app-strip alignment, boot animation, reduced motion), System (user name, clock format, badge clock, sounds and volume, lock/restart), Storage (usage bars, JSON export/import, trash cleanup, reset, full erase) and About (runtime stats, shortcuts, features). |
 
 Everything is themed through CSS custom properties, so light/dark, palette, glass and accent changes apply
-instantly to every open window through a `chrome.storage` subscription. The visual language is a deep
-petrol/navy glass desktop: 20px cards, hairline edges, wide-tracked uppercase section labels, pill
-controls and vivid gradient app tiles (the `.ros-tile` recipe, driven per app by `--tile-color` from
-`shared/registry.js`). Four palettes (Midnight, Lavender, Sage, Peach) retint the same surfaces in both
-modes, `shared/themeEngine.css` owns the glass/radius/tile tokens, and the dock is a `data-dock`
-attribute that flips the floating taskbar, window layer, start menu and popovers together.
+instantly to every open window through a `chrome.storage` subscription. The default session is a neutral
+grey desktop with one violet accent, monochrome glyphs and dark headerbars, laid out like a Linux desktop:
+a flat top panel with the Applications menu, search, dock, tray and a monospace clock. Four palettes
+(Graphite, Lavender, Sage, Peach) retint the same surfaces in both modes, `shared/themeEngine.css` owns the
+surface and radius tokens, and the dock is a `data-dock` attribute that flips the panel, window layer,
+start menu and popovers together.
 
 ## Install and test in a Chromium browser
 
@@ -101,14 +101,14 @@ badge clock.
 
 | Environment | URL |
 | --- | --- |
-| Production (GitHub Pages) | <https://goodgamescontact12345-wq.github.io/RadonOS/> |
+| Production (GitHub Pages) | <https://kaasper91.github.io/RadonOS/> |
 
 The site lives at `https://<user>.github.io/RadonOS/`, i.e. on a **project subpath** rather than an
 origin root, so the build only ever emits relative URLs — which also means the same `site/dist/` works
 on a user page, a custom domain or any other static host.
 
 ```bash
-npm run site:build   # assemble site/dist (50 files, ~500 KiB) with the origin root as base
+npm run site:build   # assemble site/dist (69 files, ~640 KiB) with the origin root as base
 npm run site:build -- --base /RadonOS   # the project-page shape CI builds
 npm run site:dev     # build, then serve site/dist the way GitHub Pages would, on :8787
 npm run site:test    # crawl that build over HTTP (pass an origin for a deployment)
@@ -334,12 +334,12 @@ Everything below is runnable and was executed against this tree.
 
 | Suite | Command | Coverage |
 | --- | --- | --- |
-| Structural | `npm run validate` | Every project file (58 at the time of writing); manifest parses, MV3 version, required permissions, every manifest/HTML/ES-module reference resolves, no inline handlers, `javascript:` URLs, `eval` or `new Function`. |
+| Structural | `npm run validate` | Every project file (75 at the time of writing); manifest parses, MV3 version, required permissions, every manifest/HTML/ES-module reference resolves, no inline handlers, `javascript:` URLs, `eval` or `new Function`. |
 | Service worker | `npm run test:sw` | 24 checks against a chrome.* stub: install defaults, alarm + badge clock, four context menus, link/bookmark hand-off, `GET_TABS` filtering, `OPEN_APP`, `NOTIFY`, `SAVE_BOOKMARK` (incl. idempotency), the frame-header rule (removes `X-Frame-Options`/CSP for RadonOS-initiated sub-frames only) and the `FRAME_UNLOCK` report that reads it back without rewriting it, linked popup windows (open at the RadonOS window bounds, resize, close), unknown messages, command and toolbar entry points. |
 | Platform layer | `npm run test:platform` | 20 checks covering both branches of `shared/platform.js`: chrome.storage round-trips and change events, tab search/query/open, runtime messaging, extension URL building; then the localStorage/BroadcastChannel fallback used by the dev server. |
 | End-to-end | `npm run e2e:web` | 21 scenario groups in a real headless Chromium driving the actual UI: shell boot, Files listing, Notepad file load, Terminal commands creating real files, window drag/resize/maximize/minimize/focus/work-area clamping, start-menu search across apps/actions/files, tray calendar + notifications + theme persistence + lock screen, full VFS round-trip (create/rename/trash/restore/search), every Settings category drill-down and back, Browser embed detection + linked-window sizing, Media library + transport, window tiling (halves/quadrants/thirds + `Alt`+`Shift` shortcut), **command-bar ranking/execution/`Super`+`Space`**, **control-center palette + top dock + glass blur persistence**, **storageManager + radonpkg round-trip**, **Terminal `uname`/`vfs`/`radonpkg`**, and session restore after a reload. |
-| Hosted build | `npm run site:test` | 52 checks against a running GitHub Pages build: the `/` redirect document (and its no-JS fallback), the redirect script resolving the desktop **and keeping `?app=`/hash** (executed against stubs, not just grepped), `404.html` references loading **from a deep path**, trailing-slash directory redirects, POST rejection, 404s, every document and every referenced asset (status + MIME), no root-absolute URLs outside the site prefix, no `chrome-extension://` links, no tooling/keys/maps/Worker leftovers, and `.nojekyll` present. |
-| Deployed | `node tools/site-test.mjs <origin>` | The same 52 checks against a live origin, e.g. `https://goodgamescontact12345-wq.github.io/RadonOS`. |
+| Hosted build | `npm run site:test` | 65 checks against a running GitHub Pages build: the `/` redirect document (and its no-JS fallback), the redirect script resolving the desktop **and keeping `?app=`/hash** (executed against stubs, not just grepped), `404.html` references loading **from a deep path**, trailing-slash directory redirects, POST rejection, 404s, every document and every referenced asset (status + MIME), no root-absolute URLs outside the site prefix, no `chrome-extension://` links, no tooling/keys/maps/Worker leftovers, and `.nojekyll` present. |
+| Deployed | `node tools/site-test.mjs <origin>` | The same 65 checks against a live origin, e.g. `https://kaasper91.github.io/RadonOS`. |
 | End-to-end | `node tools/e2e.mjs --url=<origin>` | The full 16-group UI suite in headless Chromium against a live origin: no console errors, CSP enforced (inline script injection blocked). |
 
 The e2e harness is dependency-free: it launches your installed Chromium with the remote debugging port,

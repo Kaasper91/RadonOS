@@ -12,13 +12,13 @@ export const DEFAULT_SETTINGS = {
   installedAt: null,
   theme: 'dark', // dark | light | auto
   palette: 'midnight', // midnight | lavender | sage | peach
-  accent: '#e0a04a',
+  accent: '#a78bfa',
   glass: {
     enabled: true,
     blur: 26, // px, applied to every translucent surface
     saturation: 1.35, // backdrop saturation multiplier
   },
-  dock: 'bottom', // bottom | top
+  dock: 'top', // top | bottom
   dockAlign: 'center', // start | center | end (running-app strip)
   brightness: 1, // 0.35 - 1, rendered as an overlay on the desktop
   packages: [], // ids installed through `radonpkg`

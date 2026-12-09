@@ -86,13 +86,6 @@ export function createTaskbar({ wm, desktop, widgets }) {
     clockDate.textContent = dateShort.format(now);
     $('#tray-clock').title = now.toLocaleString('en-GB', { dateStyle: 'full', timeStyle: 'medium' });
 
-    // The desk clock is the same measurement as the tray clock, at a size
-    // that gives the middle of the screen a focal point.
-    const deskTime = $('#desk-clock-time');
-    const deskDate = $('#desk-clock-date');
-    if (deskTime) deskTime.textContent = time;
-    if (deskDate) deskDate.textContent = dateLong.format(now);
-
     $('#lock-time').textContent = now.toLocaleTimeString([], {
       hour: '2-digit',
       minute: '2-digit',

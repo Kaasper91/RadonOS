@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0e1013">
+  <meta name="theme-color" content="#101012">
   <meta name="color-scheme" content="dark light">
   <title>New Tab</title>
   <link rel="icon" href="../icons/icon-32.png">
@@ -32,18 +32,10 @@
       <div class="icon-surface" id="icon-surface" role="list" aria-label="Desktop shortcuts"></div>
     </section>
 
-    <div class="desk-clock" id="desk-clock" aria-hidden="true">
-      <span class="desk-clock-time" id="desk-clock-time">--:--</span>
-      <span class="desk-clock-date" id="desk-clock-date">&nbsp;</span>
-    </div>
-
     <div class="note-surface" id="note-surface" aria-label="Desktop notes"></div>
     <aside class="widgets" id="widgets" aria-label="Widgets"></aside>
     <div class="marquee" id="marquee" hidden></div>
   </main>
-
-  <!-- Dock: pinned apps and running windows, sitting in the taskbar -->
-  <nav class="dock" id="dock" aria-label="Dock"></nav>
 
   <!-- Floating windows live here; the layer stops above the taskbar -->
   <div class="window-layer" id="window-layer"></div>
@@ -93,7 +85,9 @@
       </button>
     </div>
 
-    <div class="tb-section tb-center" id="taskbar-apps" aria-label="Running apps"></div>
+    <div class="tb-section tb-center" id="taskbar-apps" aria-label="Running apps" hidden></div>
+    <!-- Dock: pinned apps and running windows, in the panel's middle cell -->
+    <nav class="dock" id="dock" aria-label="Dock"></nav>
 
     <div class="tb-section tb-right">
       <button class="tb-btn tray-btn" id="tray-memory" title="Performance">

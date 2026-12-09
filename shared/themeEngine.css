@@ -5,7 +5,7 @@
 
    Reference   Linear's desktop app: graphite surfaces, hairline borders,
                monochrome glyphs, a single accent, no glow.
-   Accent      halogen amber, the one colour allowed on a control.
+   Accent      violet, the one colour allowed on a control.
    Type        Inter/Segoe UI for UI, JetBrains Mono/Cascadia for code
                and numbers.
    Shape       12px for windows, cards, menus; 8px for controls; 6px for
@@ -55,28 +55,28 @@
   --r-lg: 12px;
   --r-pill: 999px;
 
-  /* ------------------------------------------------- neutral: midnight */
-  --n-0: #08090b;
-  --n-1: #0e1013;
-  --n-2: #14171b;
-  --n-3: #1a1e23;
-  --n-4: #22272d;
-  --n-5: #2b3138;
+  /* ------------------------------------------------- neutral: graphite */
+  --n-0: #08080a;
+  --n-1: #101012;
+  --n-2: #161618;
+  --n-3: #1c1c1f;
+  --n-4: #232327;
+  --n-5: #2c2c31;
   --n-line: rgba(255, 255, 255, .09);
   --n-line-strong: rgba(255, 255, 255, .16);
-  --ink-1: #eceef1;
-  --ink-2: #a4acb6;
-  --ink-3: #868f9b;
+  --ink-1: #ececee;
+  --ink-2: #a6a6ad;
+  --ink-3: #87878f;
   --ink-on-accent: #14100a;
 
   /* ----------------------------------------------------------- accent */
-  --accent: #e0a04a;
-  --accent-hover: #eeb45f;
-  --accent-press: #c98a38;
+  --accent: #a78bfa;
+  --accent-hover: #b79dfb;
+  --accent-press: #8f6ee8;
   --accent-ink: var(--ink-on-accent);
-  --accent-soft: rgba(224, 160, 74, .14);
-  --accent-line: rgba(224, 160, 74, .45);
-  --accent-rgb: 224, 160, 74;
+  --accent-soft: rgba(167, 139, 250, .16);
+  --accent-line: rgba(167, 139, 250, .45);
+  --accent-rgb: 167, 139, 250;
   --accent-contrast: var(--ink-on-accent);
 
   /* --------------------------------------------------------- semantics */
@@ -98,7 +98,7 @@
   --ease: cubic-bezier(.2, .7, .3, 1);
 
   /* ------------------------------------------------------ shell sizing */
-  --taskbar-h: 48px;
+  --taskbar-h: 38px;
   --taskbar-gap: 0px;
   --glass-blur: 20px;
   --glass-sat: 1.2;
@@ -190,29 +190,29 @@
 :root[data-theme="light"] {
   color-scheme: light;
 
-  --n-0: #e7e9ec;
-  --n-1: #f2f3f5;
+  --n-0: #e8e8ea;
+  --n-1: #f3f3f4;
   --n-2: #ffffff;
-  --n-3: #f1f3f5;
-  --n-4: #e7eaee;
-  --n-5: #dce1e7;
-  --n-line: rgba(18, 24, 32, .10);
-  --n-line-strong: rgba(18, 24, 32, .18);
-  --ink-1: #14171b;
-  --ink-2: #4d555f;
-  --ink-3: #5f6975;
+  --n-3: #f2f2f3;
+  --n-4: #e8e8ea;
+  --n-5: #dedee1;
+  --n-line: rgba(20, 20, 24, .10);
+  --n-line-strong: rgba(20, 20, 24, .18);
+  --ink-1: #141416;
+  --ink-2: #4e4e55;
+  --ink-3: #606067;
   --ink-on-accent: #ffffff;
   --accent-contrast: #ffffff;
 
-  --accent: #96601a;
-  --accent-hover: #7d4f12;
-  --accent-press: #68410d;
+  --accent: #6d4bd8;
+  --accent-hover: #5b3fc4;
+  --accent-press: #4c33a8;
   /* Follow whichever accent the runtime paints; JS overrides --accent-contrast
      with dark ink for bright accents and white for genuinely dark ones. */
   --accent-ink: var(--accent-contrast);
-  --accent-soft: rgba(150, 96, 26, .12);
-  --accent-line: rgba(150, 96, 26, .40);
-  --accent-rgb: 150, 96, 26;
+  --accent-soft: rgba(109, 75, 216, .12);
+  --accent-line: rgba(109, 75, 216, .40);
+  --accent-rgb: 109, 75, 216;
 
   --good: #2f7d5b;
   --good-soft: rgba(47, 125, 91, .12);

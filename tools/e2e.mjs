@@ -829,7 +829,7 @@ const SCENARIOS = [
         [report.layerTop >= 52, `window layer respects the top dock (${report.layerTop}px)`],
         [report.blurVar === '4px', `glass blur applied (${report.blurVar})`],
         [report.persisted.dock === 'top' && report.persisted.palette === 'sage' && report.persisted.blur === 4, `persisted ${JSON.stringify(report.persisted)}`],
-        [report.restoredDock === 'bottom', 'dock reset to the bottom'],
+        [report.restoredDock === 'top', 'dock reset to the default (top)'],
         [report.closed, 'panel closed'],
       ];
     },

@@ -2,10 +2,10 @@ import { getSettings, loadSettings, onSettingsChange } from './settings.js';
 import { idb } from './idb.js';
 
 export const ACCENTS = [
+  { name: 'Violet', value: '#a78bfa' },
   { name: 'Halogen', value: '#e0a04a' },
   { name: 'Radon Blue', value: '#5b9dff' },
   { name: 'Mint', value: '#2fd6b3' },
-  { name: 'Violet', value: '#a78bfa' },
   { name: 'Sunset', value: '#fb7185' },
   { name: 'Amber', value: '#f5b544' },
   { name: 'Lime', value: '#a3e635' },
@@ -14,7 +14,7 @@ export const ACCENTS = [
 ];
 
 export const PALETTES = [
-  { id: 'midnight', name: 'Midnight', note: 'Cool graphite', swatch: '#22272d', swatchLight: '#f2f3f5' },
+  { id: 'midnight', name: 'Graphite', note: 'Neutral grey', swatch: '#232327', swatchLight: '#f3f3f4' },
   { id: 'lavender', name: 'Lavender', note: 'Violet graphite', swatch: '#26222f', swatchLight: '#f3f1f9' },
   { id: 'sage', name: 'Sage', note: 'Green graphite', swatch: '#222b27', swatchLight: '#f1f5f2' },
   { id: 'peach', name: 'Peach', note: 'Warm graphite', swatch: '#29231e', swatchLight: '#f8f3ef' },
@@ -29,7 +29,7 @@ export const WALLPAPERS = [
     name: 'Slate',
     // The default desktop is graphite, not a navy wash: a faint cool light
     // and the dot pattern in style.css carry the depth instead.
-    css: 'radial-gradient(1200px 800px at 18% -18%, #1b2730 0px, transparent 58%), radial-gradient(900px 700px at 100% 108%, #141b22 0px, transparent 55%), linear-gradient(180deg, #101418 0%, #0b0e11 55%, #08090b 100%)',
+    css: 'radial-gradient(1200px 800px at 18% -18%, #1d1d20 0px, transparent 58%), radial-gradient(900px 700px at 100% 108%, #151517 0px, transparent 55%), linear-gradient(180deg, #121214 0%, #0c0c0e 55%, #08080a 100%)',
   },
   {
     id: 'nebula',
@@ -68,7 +68,7 @@ export const WALLPAPERS = [
   },
 ];
 
-const DEFAULT_ACCENT = '#e0a04a';
+const DEFAULT_ACCENT = '#a78bfa';
 let wallpaperUrl = null;
 let cleanup = null;
 
@@ -96,6 +96,20 @@ export function resolveMode(settings) {
   return settings.theme === 'light' ? 'light' : 'dark';
 }
 
+function contrastRatio(a, b) {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + .05) / (lo + .05);
+}
+
+/** Light mode needs a darker accent: violet at full strength is 2.4:1 on white. */
+function readableOnLight(rgb) {
+  let out = rgb;
+  for (let i = 0; i < 12 && contrastRatio(out, [242, 243, 245]) < 4.5; i += 1) {
+    out = out.map((value) => Math.round(value * .9));
+  }
+  return out;
+}
+
 export function accentColor(settings = getSettings()) {
   const rgb = hexToRgb(settings.accent || DEFAULT_ACCENT);
   return `#${rgb.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
@@ -105,7 +119,8 @@ export function accentColor(settings = getSettings()) {
 export function applyAppearance(settings = getSettings()) {
   const root = document.documentElement;
   const mode = resolveMode(settings);
-  const rgb = hexToRgb(settings.accent);
+  const base = hexToRgb(settings.accent);
+  const rgb = mode === 'light' ? readableOnLight(base) : base;
   const accent = `rgb(${rgb.join(', ')})`;
 
   root.dataset.theme = mode;
@@ -151,7 +166,7 @@ export function applyAppearance(settings = getSettings()) {
   root.dataset.labels = settings.iconLabels === false ? 'hidden' : 'shown';
 
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', mode === 'dark' ? '#0e1013' : '#f2f3f5');
+  if (meta) meta.setAttribute('content', mode === 'dark' ? '#101012' : '#f3f3f4');
   return mode;
 }
 

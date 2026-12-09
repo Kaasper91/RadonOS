@@ -214,42 +214,6 @@ body {
 
 [data-labels="hidden"] .desktop-icon-label { display: none; }
 
-/* A large, quiet clock gives the middle of the desktop a focal point and
-   shares its top edge with the shelf and the widget deck. */
-.desk-clock {
-  position: absolute;
-  top: var(--sp-6);
-  left: calc(var(--sp-3) + var(--shelf-w) + var(--sp-8));
-  z-index: 2;
-  display: grid;
-  gap: var(--sp-1);
-  padding: var(--sp-3) var(--sp-4);
-  margin: calc(-1 * var(--sp-3)) 0 0 calc(-1 * var(--sp-4));
-  border-radius: var(--r-lg);
-  /* A quiet surface, like the shelf and the deck: the clock stays legible over
-     any wallpaper in both themes without becoming a fourth widget card. */
-  border: 1px solid var(--n-line);
-  background: color-mix(in srgb, var(--n-2) 88%, transparent);
-  box-shadow: var(--shadow-1);
-  pointer-events: none;
-  animation: shelf-in var(--dur-2) var(--ease);
-}
-
-.desk-clock-time {
-  font-size: 56px;
-  font-weight: 300;
-  letter-spacing: -.035em;
-  line-height: 1;
-  color: var(--ink-1);
-  font-variant-numeric: tabular-nums;
-}
-
-.desk-clock-date {
-  font-size: var(--fs-14);
-  color: var(--ink-2);
-  letter-spacing: 0;
-}
-
 .marquee {
   position: absolute;
   border: 1px solid var(--accent);
@@ -542,6 +506,8 @@ html.chrome-hidden .taskbar {
   transition: opacity var(--dur-2) var(--ease), transform var(--dur-2) var(--ease);
 }
 
+:root[data-dock="top"].chrome-hidden .taskbar { transform: translateY(-12px); }
+
 .taskbar {
   position: fixed;
   left: 0;
@@ -554,15 +520,23 @@ html.chrome-hidden .taskbar {
   grid-template-columns: auto 1fr auto;
   align-items: center;
   gap: var(--sp-2);
-  padding: 0 var(--sp-3);
-  border-top: 1px solid var(--n-line);
-  background: color-mix(in srgb, var(--n-2) 82%, transparent);
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  padding: 0 var(--sp-2);
+  /* A Linux panel: one flat strip, a single hairline, no glass and no shadow. */
+  border-top: 1px solid var(--n-line-strong);
+  background: var(--n-1);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, .28);
 }
 
 :root[data-dock="top"] .taskbar {
   border-top: 0;
-  border-bottom: 1px solid var(--n-line);
+  border-bottom: 1px solid var(--n-line-strong);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, .28);
+}
+
+:root[data-dock="bottom"] .taskbar {
+  border-top: 1px solid var(--n-line-strong);
+  border-bottom: 0;
+  box-shadow: 0 -1px 0 rgba(0, 0, 0, .28);
 }
 
 .tb-section { display: flex; align-items: center; gap: var(--sp-1); min-width: 0; }
@@ -591,38 +565,44 @@ html.chrome-hidden .taskbar {
 .start-button[aria-expanded="true"] { background: var(--accent-soft); color: var(--accent); }
 
 .start-button {
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border-radius: var(--r-md);
-  border: 1px solid var(--n-line);
-  background: var(--n-3);
+  width: auto;
+  height: 30px;
+  padding: 0 var(--sp-2);
+  gap: 6px;
+  border-radius: var(--r-sm);
+  border: 0;
+  background: transparent;
 }
-.start-button:hover { background: var(--n-4); border-color: var(--n-line-strong); }
+.start-button:hover { background: var(--n-4); }
 .start-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.start-button[aria-expanded="true"] { border-color: var(--accent-line); }
+.start-button[aria-expanded="true"] { background: var(--accent-soft); }
 
 .start-mark { display: grid; place-items: center; color: var(--ink-1); }
-.start-mark .radon-mark { width: 22px; height: 22px; }
+.start-mark .radon-mark { width: 20px; height: 20px; }
 .start-button[aria-expanded="true"] .start-mark { color: var(--accent); }
 .start-brand-mark .radon-mark { width: 28px; height: 28px; }
-.taskbar .start-button .panel-title { display: none; }
+.taskbar .start-button .panel-title {
+  display: inline;
+  font-size: var(--fs-12);
+  font-weight: 500;
+  color: var(--ink-1);
+}
 
 .tb-search {
   display: flex;
   align-items: center;
   gap: var(--sp-2);
-  height: 32px;
-  width: 200px;
+  height: 30px;
+  width: 190px;
   padding: 0 var(--sp-2);
-  border-radius: var(--r-md);
+  border-radius: var(--r-sm);
   color: var(--ink-3);
-  border: 1px solid var(--n-line);
-  background: var(--n-3);
+  border: 0;
+  background: transparent;
   font-size: var(--fs-12);
-  transition: border-color var(--dur-1), background var(--dur-1), color var(--dur-1);
+  transition: background var(--dur-1), color var(--dur-1);
 }
-.tb-search:hover { color: var(--ink-2); border-color: var(--n-line-strong); }
+.tb-search:hover { color: var(--ink-2); background: var(--n-4); }
 .tb-search:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .tb-search-label { flex: 1; text-align: left; }
 .tb-search kbd {
@@ -688,20 +668,20 @@ html.chrome-hidden .taskbar {
 
 .tb-clock {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  justify-content: center;
-  gap: 0;
-  height: 32px;
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+  height: 30px;
   padding: 0 var(--sp-2);
-  border-radius: var(--r-md);
+  border-radius: var(--r-sm);
   line-height: 1.2;
-  border: 1px solid transparent;
+  border: 0;
   font-variant-numeric: tabular-nums;
 }
 .tb-clock:hover { background: var(--n-4); }
 .tb-clock:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.clock-time { font-size: var(--fs-12); font-weight: 500; color: var(--ink-1); }
+.clock-time { font-family: var(--mono); font-size: var(--fs-12); font-weight: 500; color: var(--ink-1); }
 .clock-date { font-size: var(--fs-12); color: var(--ink-3); }
 
 .show-desktop {
@@ -716,18 +696,13 @@ html.chrome-hidden .taskbar {
 .show-desktop:hover { background: var(--accent-soft); border-left-color: var(--accent); }
 
 /* ------------------------------------------------------------------ dock */
+/* The dock is the panel's middle grid cell, so it can never reach the tray. */
 .dock {
-  position: fixed;
-  left: 50%;
-  top: var(--bar-top);
-  bottom: var(--bar-bottom);
-  transform: translateX(-50%);
-  z-index: 320;
-  height: var(--taskbar-h);
-  max-width: calc(100vw - 560px);
+  height: 100%;
+  min-width: 0;
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: safe center;
   gap: 2px;
   padding: 0 var(--sp-1);
   overflow-x: auto;
@@ -739,8 +714,8 @@ html.chrome-hidden .taskbar {
 .dock-item {
   position: relative;
   flex: none;
-  width: 34px;
-  height: 34px;
+  width: 30px;
+  height: 30px;
   display: grid;
   place-items: center;
   border: 1px solid transparent;
@@ -756,8 +731,8 @@ html.chrome-hidden .taskbar {
 .dock-item.minimized { opacity: .55; }
 
 .dock-glyph {
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
   border-radius: var(--r-sm);
   display: grid;
   place-items: center;
@@ -771,7 +746,7 @@ html.chrome-hidden .taskbar {
 .dock-dot {
   position: absolute;
   left: 50%;
-  bottom: 2px;
+  bottom: 0;
   transform: translateX(-50%);
   width: 3px;
   height: 2px;
@@ -1016,11 +991,12 @@ html.chrome-hidden .taskbar {
 .window.maximized { border-radius: 0; border-color: transparent; }
 
 .titlebar {
-  height: 40px;
+  position: relative;
+  height: 38px;
   display: flex;
   align-items: center;
   gap: var(--sp-2);
-  padding: 0 var(--sp-1) 0 var(--sp-3);
+  padding: 0 var(--sp-2) 0 var(--sp-3);
   flex: none;
   background: var(--n-2);
   border-bottom: 1px solid var(--n-line);
@@ -1039,6 +1015,11 @@ html.chrome-hidden .taskbar {
 .window.active .win-app-icon { color: var(--ink-2); }
 
 .window-title {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 160px);
+  text-align: center;
   font-size: var(--fs-12);
   font-weight: 500;
   letter-spacing: 0;
@@ -1049,12 +1030,12 @@ html.chrome-hidden .taskbar {
 }
 .window.active .window-title { color: var(--ink-1); }
 
-.window-controls { margin-left: auto; display: flex; gap: 1px; flex: none; }
+.window-controls { margin-left: auto; display: flex; gap: 2px; flex: none; }
 
 .window-btn {
-  width: 28px;
-  height: 26px;
-  border-radius: var(--r-sm);
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
   display: grid;
   place-items: center;
   color: var(--ink-3);
@@ -1716,10 +1697,6 @@ body.dragging-window { cursor: grabbing; }
 /* ------------------------------------------------------------ responsive */
 @media (max-width: 1180px) {
   .tb-search { display: none; }
-  .dock-item { width: 32px; height: 32px; }
-  .dock-glyph { width: 22px; height: 22px; }
-  .dock-glyph .ros-icon { width: 19px; height: 19px; }
-  .desk-clock { display: none; }
 }
 
 /* The dock is centred, so both sides must fit inside the bar. The right-hand
@@ -1734,20 +1711,16 @@ body.dragging-window { cursor: grabbing; }
   .widgets { display: none !important; }
   .battery-label { display: none; }
   #tray-memory, #tray-volume, #tray-theme, #tray-bell { display: none; }
-  .dock { max-width: calc(100vw - 330px); }
+  .taskbar .start-button .panel-title { display: none; }
 }
 
 @media (max-width: 720px) {
   .start-apps { grid-template-columns: repeat(3, 1fr); }
   .tb-clock .clock-date { display: none; }
   .tb-clock { padding: 0 var(--sp-1); }
-  /* Below this width a centred dock cannot clear the tray, so it becomes the
-     middle section of the bar: start, scrolling dock, tray. */
+  /* The dock already owns the middle cell; below this width it scrolls from
+     the left so the first pinned app stays visible. */
   .dock {
-    left: 44px;
-    right: 156px;
-    transform: none;
-    max-width: none;
     justify-content: flex-start;
     padding-right: var(--sp-4);
     -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 18px), transparent 100%);
