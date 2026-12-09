@@ -2,6 +2,7 @@ import { getSettings, loadSettings, onSettingsChange } from './settings.js';
 import { idb } from './idb.js';
 
 export const ACCENTS = [
+  { name: 'Halogen', value: '#e0a04a' },
   { name: 'Radon Blue', value: '#5b9dff' },
   { name: 'Mint', value: '#2fd6b3' },
   { name: 'Violet', value: '#a78bfa' },
@@ -13,10 +14,10 @@ export const ACCENTS = [
 ];
 
 export const PALETTES = [
-  { id: 'midnight', name: 'Midnight', note: 'Deep petrol glass', swatch: '#0f3a46' },
-  { id: 'lavender', name: 'Lavender', note: 'Soft violet haze', swatch: '#2e2646' },
-  { id: 'sage', name: 'Sage', note: 'Calm green-grey', swatch: '#21332c' },
-  { id: 'peach', name: 'Peach', note: 'Warm sunset tint', swatch: '#3f2c23' },
+  { id: 'midnight', name: 'Midnight', note: 'Cool graphite', swatch: '#22272d', swatchLight: '#f2f3f5' },
+  { id: 'lavender', name: 'Lavender', note: 'Violet graphite', swatch: '#26222f', swatchLight: '#f3f1f9' },
+  { id: 'sage', name: 'Sage', note: 'Green graphite', swatch: '#222b27', swatchLight: '#f1f5f2' },
+  { id: 'peach', name: 'Peach', note: 'Warm graphite', swatch: '#29231e', swatchLight: '#f8f3ef' },
 ];
 
 export const DEFAULT_GLASS = { blur: 26, saturation: 1.35 };
@@ -25,8 +26,10 @@ export const GLASS_LIMITS = { blur: [0, 40], saturation: [1, 2] };
 export const WALLPAPERS = [
   {
     id: 'aurora',
-    name: 'Aurora',
-    css: 'radial-gradient(1100px 900px at 6% -12%, #12626c 0px, transparent 58%), radial-gradient(900px 760px at 102% 104%, #1b3f74 0px, transparent 52%), linear-gradient(155deg, #083039 0%, #081a2c 46%, #071224 100%)',
+    name: 'Slate',
+    // The default desktop is graphite, not a navy wash: a faint cool light
+    // and the dot pattern in style.css carry the depth instead.
+    css: 'radial-gradient(1200px 800px at 18% -18%, #1b2730 0px, transparent 58%), radial-gradient(900px 700px at 100% 108%, #141b22 0px, transparent 55%), linear-gradient(180deg, #101418 0%, #0b0e11 55%, #08090b 100%)',
   },
   {
     id: 'nebula',
@@ -65,7 +68,7 @@ export const WALLPAPERS = [
   },
 ];
 
-const DEFAULT_ACCENT = '#5b9dff';
+const DEFAULT_ACCENT = '#e0a04a';
 let wallpaperUrl = null;
 let cleanup = null;
 
@@ -108,7 +111,15 @@ export function applyAppearance(settings = getSettings()) {
   root.dataset.theme = mode;
   root.style.setProperty('--accent', accent);
   root.style.setProperty('--accent-rgb', rgb.join(', '));
-  root.style.setProperty('--accent-contrast', luminance(rgb) > 0.55 ? '#08111f' : '#ffffff');
+  // Ink on an accent fill: dark ink for every bright accent, white only for
+  // a genuinely dark one. The old 0.55 cut-off put white on amber (2.3:1).
+  root.style.setProperty('--accent-contrast', luminance(rgb) > 0.18 ? '#14100a' : '#ffffff');
+  // Hover and press are derived from whichever accent is active, so a custom
+  // accent does not keep the default amber's hover colours.
+  const tint = (amount) => rgb.map((value) => Math.round(value + (255 - value) * amount));
+  const shade = (amount) => rgb.map((value) => Math.round(value * (1 - amount)));
+  root.style.setProperty('--accent-hover', `rgb(${(mode === 'light' ? shade(.12) : tint(.14)).join(', ')})`);
+  root.style.setProperty('--accent-press', `rgb(${shade(mode === 'light' ? .24 : .18).join(', ')})`);
   root.style.setProperty('--accent-soft', `rgba(${rgb.join(', ')}, 0.16)`);
   root.style.setProperty('--accent-line', `rgba(${rgb.join(', ')}, 0.42)`);
   root.style.setProperty('--wallpaper-dim', String(settings.wallpaper?.dim ?? 0.2));
@@ -140,7 +151,7 @@ export function applyAppearance(settings = getSettings()) {
   root.dataset.labels = settings.iconLabels === false ? 'hidden' : 'shown';
 
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', mode === 'dark' ? '#071522' : '#eef3f7');
+  if (meta) meta.setAttribute('content', mode === 'dark' ? '#0e1013' : '#f2f3f5');
   return mode;
 }
 

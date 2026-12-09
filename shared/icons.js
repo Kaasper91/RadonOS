@@ -79,6 +79,12 @@ const PATHS = {
   sliders: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h10M18 18h2"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="16" cy="18" r="2"/>',
   shield: '<path d="M12 3.5 20 6v6c0 4.5-3.3 7.6-8 8.5-4.7-.9-8-4-8-8.5V6z"/><path d="m8.8 12 2.2 2.2 4.2-4.4"/>',
   zap: '<path d="M13.5 3 5.5 13.5H11L10.5 21l8-10.5H13z"/>',
+  cloud: '<path d="M7.2 18h9.6a3.8 3.8 0 0 0 .3-7.6A5.6 5.6 0 0 0 6.9 9.2 4.4 4.4 0 0 0 7.2 18z"/>',
+  'cloud-sun': '<path d="M6.5 19h9.2a3.5 3.5 0 0 0 .3-7 5.2 5.2 0 0 0-9.4-1.1A4 4 0 0 0 6.5 19z"/><path d="M17.5 4.5v2M21 8h-2M19.8 6.2l1.4-1.4"/>',
+  'cloud-rain': '<path d="M6.5 15h11a3.6 3.6 0 0 0 .3-7.2A5.4 5.4 0 0 0 7 8.4 4.2 4.2 0 0 0 6.5 15z"/><path d="M8 18v2M12 18v2.5M16 18v2"/>',
+  'cloud-snow': '<path d="M6.5 14.5h11a3.6 3.6 0 0 0 .3-7.2A5.4 5.4 0 0 0 7 7.9a4.2 4.2 0 0 0-.5 6.6z"/><path d="M8 18h.01M12 19.5h.01M16 18h.01M10 20.5h.01M14 17h.01"/>',
+  'cloud-fog': '<path d="M6.5 14h11a3.6 3.6 0 0 0 .3-7.2A5.4 5.4 0 0 0 7 7.4 4.2 4.2 0 0 0 6.5 14z"/><path d="M5 17.5h14M7.5 20.5h9"/>',
+  'cloud-lightning': '<path d="M6.5 14.5h11a3.6 3.6 0 0 0 .3-7.2A5.4 5.4 0 0 0 7 7.9a4.2 4.2 0 0 0-.5 6.6z"/><path d="m12.5 15-2 4h3l-2 3.5"/>',
 };
 
 export function icon(name, { size = 20, stroke = 1.7, className = '' } = {}) {
@@ -89,25 +95,16 @@ export function icon(name, { size = 20, stroke = 1.7, className = '' } = {}) {
 /**
  * The RadonOS atom mark, scales cleanly and inherits currentColor.
  *
- * Every call gets a unique gradient id: several marks live in the same
- * document (taskbar, start menu, boot splash) and a shared id resolves to
- * whichever one comes first — including one inside a hidden subtree, which
- * leaves the rings unpainted and the mark reading as a plain dot.
+ * Monochrome and inheriting currentColor: it reads as a system mark in the
+ * taskbar, the start menu and the boot splash, and picks up the accent when
+ * the shell wants it to.
  */
-let markSeq = 0;
-
 export function radonMark(size = 26, { className = '' } = {}) {
-  const paint = `rm-grad-${++markSeq}`;
   return `<svg class="radon-mark ${className}" width="${size}" height="${size}" viewBox="0 0 48 48" fill="none" aria-hidden="true">
-    <defs>
-      <linearGradient id="${paint}" x1="6" y1="42" x2="42" y2="6" gradientUnits="userSpaceOnUse">
-        <stop stop-color="#3ee0c8"/><stop offset="0.55" stop-color="#63b1ff"/><stop offset="1" stop-color="#a78bfa"/>
-      </linearGradient>
-    </defs>
-    <ellipse cx="24" cy="24" rx="16" ry="5.6" transform="rotate(38 24 24)" stroke="url(#${paint})" stroke-width="2.7"/>
-    <ellipse cx="24" cy="24" rx="16" ry="5.6" transform="rotate(-38 24 24)" stroke="url(#${paint})" stroke-width="2.7"/>
-    <circle cx="24" cy="24" r="3.9" fill="#f2ffff"/>
-    <circle cx="24" cy="24" r="6.2" stroke="url(#${paint})" stroke-width="1.2" opacity=".5"/>
+    <ellipse cx="24" cy="24" rx="16" ry="5.6" transform="rotate(38 24 24)" stroke="currentColor" stroke-width="2.7"/>
+    <ellipse cx="24" cy="24" rx="16" ry="5.6" transform="rotate(-38 24 24)" stroke="currentColor" stroke-width="2.7"/>
+    <circle cx="24" cy="24" r="3.9" fill="currentColor"/>
+    <circle cx="24" cy="24" r="6.2" stroke="currentColor" stroke-width="1.2" opacity=".5"/>
   </svg>`;
 }
 

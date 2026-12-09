@@ -11,7 +11,9 @@ import * as FS from '../shared/fs.js';
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
-const weekdayShort = (date) => date.toLocaleDateString(undefined, { weekday: 'short' });
+const dateShort = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+const dateDay = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+const dateLong = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 const initials = (name) => String(name || 'Radon User')
   .split(/\s+/)
   .filter(Boolean)
@@ -81,17 +83,22 @@ export function createTaskbar({ wm, desktop, widgets }) {
       hour12: !settings.clock24,
     });
     clockTime.textContent = time;
-    clockDate.textContent = now.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
-    $('#tray-clock').title = now.toLocaleString(undefined, { dateStyle: 'full', timeStyle: 'medium' });
+    clockDate.textContent = dateShort.format(now);
+    $('#tray-clock').title = now.toLocaleString('en-GB', { dateStyle: 'full', timeStyle: 'medium' });
+
+    // The desk clock is the same measurement as the tray clock, at a size
+    // that gives the middle of the screen a focal point.
+    const deskTime = $('#desk-clock-time');
+    const deskDate = $('#desk-clock-date');
+    if (deskTime) deskTime.textContent = time;
+    if (deskDate) deskDate.textContent = dateLong.format(now);
 
     $('#lock-time').textContent = now.toLocaleTimeString([], {
       hour: '2-digit',
       minute: '2-digit',
       hour12: !settings.clock24,
     });
-    $('#lock-date').textContent = now.toLocaleDateString(undefined, {
-      weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
-    });
+    $('#lock-date').textContent = dateLong.format(now);
   }
   updateClock();
   setInterval(updateClock, 1000);
@@ -107,7 +114,9 @@ export function createTaskbar({ wm, desktop, widgets }) {
       battery = await navigator.getBattery();
       const sync = () => {
         const percent = Math.round(battery.level * 100);
-        batteryLabel.textContent = battery.charging ? `${percent}%⚡` : `${percent}%`;
+        batteryLabel.innerHTML = battery.charging
+          ? `${percent}%${icon('zap', { size: 11 })}`
+          : `${percent}%`;
         $('#tray-battery').title = `Battery ${percent}%${battery.charging ? ' (charging)' : ''}`;
       };
       sync();
@@ -278,7 +287,7 @@ export function createTaskbar({ wm, desktop, widgets }) {
     el.innerHTML = `
       <div class="popover-title">${icon('calendar', { size: 13 })} Calendar</div>
       <div class="cal-head">
-        <span class="cal-month">${first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</span>
+        <span class="cal-month">${first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</span>
         <div class="cal-nav">
           <button type="button" data-cal="-1" title="Previous month">${icon('chevron-left', { size: 15 })}</button>
           <button type="button" data-cal="today" title="Today">${icon('clock', { size: 14 })}</button>
@@ -291,7 +300,7 @@ export function createTaskbar({ wm, desktop, widgets }) {
           <button type="button" class="cal-day${cell.other ? ' other' : ''}${cell.today ? ' today' : ''}" data-day="${cell.day}" data-other="${cell.other ? '1' : '0'}">${cell.day}</button>`).join('')}
       </div>
       <div class="cal-today-row">
-        <span>${now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</span>
+        <span>${dateDay.format(now)}</span>
         <span>${notifications.length} notification${notifications.length === 1 ? '' : 's'}</span>
       </div>`;
 
@@ -306,7 +315,7 @@ export function createTaskbar({ wm, desktop, widgets }) {
     el.querySelectorAll('.cal-day').forEach((button) => {
       button.addEventListener('click', () => {
         if (button.dataset.other === '1') return;
-        toast(`${first.toLocaleDateString(undefined, { month: 'long' })} ${button.dataset.day}, ${year}`, {
+        toast(`${button.dataset.day} ${first.toLocaleDateString('en-GB', { month: 'long' })} ${year}`, {
           iconName: 'calendar',
           title: 'Date',
         });

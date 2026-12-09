@@ -124,7 +124,7 @@ export function createControlCenter({ wm }) {
           <div class="cc-palettes" role="group" aria-label="Colour palette">
             ${PALETTES.map((item) => `
               <button type="button" class="ros-swatch" data-palette="${item.id}"
-                style="background:linear-gradient(145deg, ${item.swatch}, color-mix(in srgb, ${item.swatch} 55%, #000))"
+                style="background:linear-gradient(135deg, ${item.swatch} 0 58%, ${item.swatchLight} 58% 100%)"
                 title="${escapeHtml(`${item.name} — ${item.note}`)}"
                 aria-pressed="${item.id === palette}" aria-label="${escapeHtml(item.name)}">
                 ${item.id === palette ? icon('check', { size: 14 }) : ''}

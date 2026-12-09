@@ -7,21 +7,21 @@ const WEATHER_KEY = 'radonos:weather-cache';
 const WEATHER_TTL = 30 * 60 * 1000;
 
 const CODES = [
-  [[0], 'Clear sky', '☀️'],
-  [[1, 2], 'Partly cloudy', '🌤️'],
-  [[3], 'Overcast', '☁️'],
-  [[45, 48], 'Foggy', '🌫️'],
-  [[51, 53, 55, 56, 57], 'Drizzle', '🌦️'],
-  [[61, 63, 65, 66, 67], 'Rain', '🌧️'],
-  [[71, 73, 75, 77], 'Snow', '❄️'],
-  [[80, 81, 82], 'Showers', '🌧️'],
-  [[85, 86], 'Snow showers', '🌨️'],
-  [[95, 96, 99], 'Thunderstorm', '⛈️'],
+  [[0], 'Clear sky', 'sun'],
+  [[1, 2], 'Partly cloudy', 'cloud-sun'],
+  [[3], 'Overcast', 'cloud'],
+  [[45, 48], 'Foggy', 'cloud-fog'],
+  [[51, 53, 55, 56, 57], 'Drizzle', 'cloud-rain'],
+  [[61, 63, 65, 66, 67], 'Rain', 'cloud-rain'],
+  [[71, 73, 75, 77], 'Snow', 'cloud-snow'],
+  [[80, 81, 82], 'Showers', 'cloud-rain'],
+  [[85, 86], 'Snow showers', 'cloud-snow'],
+  [[95, 96, 99], 'Thunderstorm', 'cloud-lightning'],
 ];
 
 function describeCode(code) {
   const match = CODES.find(([codes]) => codes.includes(Number(code)));
-  return match ? { label: match[1], emoji: match[2] } : { label: 'Unknown', emoji: '🌡️' };
+  return match ? { label: match[1], icon: match[2] } : { label: 'Unknown', icon: 'cloud' };
 }
 
 function demoWeather(city, unit) {
@@ -34,7 +34,7 @@ function demoWeather(city, unit) {
     const date = new Date(Date.now() + offset * 86400000);
     const temp = baseC + ((day + index * 3) % 7) - 3;
     return {
-      label: index === 0 ? 'Now' : date.toLocaleDateString(undefined, { weekday: 'short' }),
+      label: index === 0 ? 'Now' : date.toLocaleDateString('en-GB', { weekday: 'short' }),
       code: [0, 2, 3, 61, 80][(day + index) % 5],
       min: toUnit(temp - 4),
       max: toUnit(temp + 3),
@@ -88,7 +88,7 @@ async function fetchWeather(city, unit) {
       humidity: Math.round(data.current.relative_humidity_2m),
       wind: Math.round(data.current.wind_speed_10m),
       days: (data.daily?.time || []).slice(0, 4).map((iso, index) => ({
-        label: index === 0 ? 'Now' : new Date(iso).toLocaleDateString(undefined, { weekday: 'short' }),
+        label: index === 0 ? 'Now' : new Date(iso).toLocaleDateString('en-GB', { weekday: 'short' }),
         code: data.daily.weather_code[index],
         min: Math.round(data.daily.temperature_2m_min[index]),
         max: Math.round(data.daily.temperature_2m_max[index]),
@@ -112,10 +112,26 @@ function readCache(city, unit) {
   return null;
 }
 
+/** A real favicon for the bookmark's own host, or one neutral monogram. */
+function faviconFor(url) {
+  try {
+    const host = new URL(url).hostname;
+    return `https://www.google.com/s2/favicons?sz=64&domain=${encodeURIComponent(host)}`;
+  } catch {
+    return '';
+  }
+}
+
+function monogram(title) {
+  return (String(title || '?').trim().charAt(0) || '?').toUpperCase();
+}
+
 export function createWidgets({ wm }) {
   const host = document.getElementById('widgets');
   const docEl = document.documentElement;
   let monitorTimer = null;
+  let sessionTimer = 0;
+  let wmUnsubscribe = null;
   let weatherToken = 0;
   let relevantKey = '';
 
@@ -128,29 +144,26 @@ export function createWidgets({ wm }) {
     const widgets = settings.widgets || {};
     const any = Object.values(widgets).some(Boolean);
     host.hidden = !any;
-    docEl.style.setProperty('--widgets-w', any && window.innerWidth > 900 ? '326px' : '0px');
+    docEl.style.setProperty('--widgets-w', any && window.innerWidth > 900 ? '344px' : '0px');
   }
 
   /* ------------------------------------------------------------- weather */
   function weatherWidget(settings) {
-    const enabled = settings.widgets?.weather;
-    if (!enabled) return null;
+    if (!settings.widgets?.weather) return null;
     const widget = document.createElement('section');
     widget.className = 'widget weather-widget';
     widget.innerHTML = `
-      <div class="widget-head">
-        <span>Weather</span>
-        <button class="widget-link" data-action="weather-settings">Change</button>
-      </div>
+      <header class="widget-head"><span>Weather</span></header>
       <div class="weather-body">
         <div class="weather-main">
-          <div class="weather-icon">🌤️</div>
-          <div>
-            <div class="weather-temp">--<sup>°</sup></div>
-            <div class="weather-place">${escapeHtml(settings.weatherCity || 'Unknown')}</div>
-          </div>
+          <div class="weather-temp">--<sup>°</sup></div>
+          <div class="weather-icon">${icon('cloud-sun', { size: 34 })}</div>
         </div>
-        <div class="ros-hint" style="margin-top:8px">Fetching forecast…</div>
+        <button type="button" class="weather-place" data-action="weather-settings" title="Change city">
+          <span>${escapeHtml(settings.weatherCity || 'Unknown')}</span>
+          ${icon('chevron-down', { size: 13 })}
+        </button>
+        <div class="weather-desc">Fetching forecast…</div>
       </div>`;
     widget.querySelector('[data-action="weather-settings"]').addEventListener('click', () => {
       wm.open('settings', { args: { section: 'desktop' } });
@@ -167,7 +180,7 @@ export function createWidgets({ wm }) {
     try {
       data = await fetchWeather(city, unit);
     } catch (err) {
-      console.warn('[RadonOS] Weather unavailable, using demo data', err);
+      console.warn('[RadonOS] Weather unavailable, using sample data', err);
       data = demoWeather(city, unit);
     }
     if (token !== weatherToken || !widget.isConnected) return;
@@ -179,38 +192,46 @@ export function createWidgets({ wm }) {
 
     body.innerHTML = `
       <div class="weather-main">
-        <div class="weather-icon">${current.emoji}</div>
-        <div style="min-width:0">
-          <div class="weather-temp">${data.temp}<sup>${symbol}</sup></div>
-          <div class="weather-place">${escapeHtml(data.city || city)}${data.region ? `, ${escapeHtml(data.region)}` : ''}</div>
-          <div class="weather-desc">${current.label} · ${data.humidity}% · ${data.wind} km/h</div>
-        </div>
+        <div class="weather-temp">${data.temp}<sup>${symbol}</sup></div>
+        <div class="weather-icon">${icon(current.icon, { size: 34 })}</div>
       </div>
+      <button type="button" class="weather-place" data-action="weather-settings" title="Change city">
+        <span>${escapeHtml(data.city || city)}${data.region ? `, ${escapeHtml(data.region)}` : ''}</span>
+        ${icon('chevron-down', { size: 13 })}
+      </button>
+      <div class="weather-desc">${current.label} · ${data.humidity}% · ${data.wind} km/h</div>
       <div class="weather-forecast">
         ${days.map((day) => `
           <div class="weather-day">
-            <span>${escapeHtml(day.label)}</span>
-            <span class="wic">${describeCode(day.code).emoji}</span>
+            <span class="wd-day">${escapeHtml(day.label)}</span>
+            <span class="wic">${icon(describeCode(day.code).icon, { size: 16 })}</span>
             <b>${day.max}°</b>
             <span>${day.min}°</span>
           </div>`).join('')}
       </div>
-      ${data.demo ? '<div class="weather-demo" style="margin-top:9px">Offline demo data · add a city in Settings</div>' : ''}`;
+      ${data.demo ? '<div class="weather-demo">Sample forecast · live service unavailable</div>' : ''}`;
+
+    body.querySelector('[data-action="weather-settings"]').addEventListener('click', () => {
+      wm.open('settings', { args: { section: 'desktop' } });
+    });
   }
 
   /* --------------------------------------------------------------- notes */
   function notesWidget(settings) {
     if (!settings.widgets?.notes) return null;
     const widget = document.createElement('section');
-    widget.className = 'widget';
+    widget.className = 'widget note-widget';
+    let stateTimer = 0;
     const saved = debounce(async (value, state) => {
       await updateSettings({ stickyNote: value });
       state.textContent = 'Saved';
-    }, 500);
+      clearTimeout(stateTimer);
+      stateTimer = setTimeout(() => { state.textContent = ''; }, 1800);
+    }, 550);
     widget.innerHTML = `
-      <div class="widget-head"><span>Sticky note</span><span class="widget-link" data-role="state">Saved</span></div>
+      <header class="widget-head"><span>Note</span><span class="widget-state" data-role="state" aria-live="polite"></span></header>
       <textarea class="note-area" maxlength="4000" placeholder="Jot something down…">${escapeHtml(settings.stickyNote || '')}</textarea>
-      <div class="note-meta"><span data-role="count">0 chars</span><span>Autosaved locally</span></div>`;
+      <div class="note-meta"><span data-role="count">0 / 4000</span></div>`;
     const area = widget.querySelector('textarea');
     const count = widget.querySelector('[data-role="count"]');
     const state = widget.querySelector('[data-role="state"]');
@@ -229,35 +250,56 @@ export function createWidgets({ wm }) {
     if (!settings.widgets?.bookmarks) return null;
     const bookmarks = Array.isArray(settings.bookmarks) ? settings.bookmarks : [];
     const widget = document.createElement('section');
-    widget.className = 'widget';
+    widget.className = 'widget bookmarks-widget';
     widget.innerHTML = `
-      <div class="widget-head"><span>Bookmarks</span>
-        <button class="widget-link" data-action="add">Add</button>
-      </div>
-      <div class="bm-list">
-        ${bookmarks.slice(0, 6).map((bookmark) => `
-          <button class="bm-item" data-url="${escapeHtml(bookmark.url)}" title="${escapeHtml(bookmark.url)}">
-            <span class="bm-favicon">${escapeHtml((bookmark.title || '?').slice(0, 1))}</span>
-            <span class="bm-text">
-              <span class="bm-title">${escapeHtml(bookmark.title)}</span>
-              <span class="bm-url">${escapeHtml(bookmark.url.replace(/^https?:\/\//, ''))}</span>
-            </span>
-            <span class="bm-remove" data-remove="${escapeHtml(bookmark.id)}" role="button" title="Remove">
-              ${icon('close', { size: 13 })}
-            </span>
-          </button>`).join('')}
-      </div>
-      <button class="bm-add" data-action="add">${icon('plus', { size: 13 })} Add bookmark</button>`;
+      <header class="widget-head">
+        <span>Bookmarks</span>
+        <button type="button" class="widget-icon-btn" data-action="add" title="Add bookmark" aria-label="Add bookmark">
+          ${icon('plus', { size: 14 })}
+        </button>
+      </header>
+      ${bookmarks.length ? `<div class="bm-list">
+        ${bookmarks.slice(0, 6).map((bookmark) => {
+          const favicon = faviconFor(bookmark.url);
+          return `
+          <div class="bm-item">
+            <button type="button" class="bm-open" data-url="${escapeHtml(bookmark.url)}" title="${escapeHtml(bookmark.url)}">
+              <span class="bm-ico">
+                <span class="bm-mono" aria-hidden="true">${escapeHtml(monogram(bookmark.title))}</span>
+                <img class="bm-favicon" src="${escapeHtml(favicon)}" alt="" width="20" height="20" loading="lazy" referrerpolicy="no-referrer">
+              </span>
+              <span class="bm-text">
+                <span class="bm-title">${escapeHtml(bookmark.title)}</span>
+                <span class="bm-url">${escapeHtml(bookmark.url.replace(/^https?:\/\//, '').replace(/\/$/, ''))}</span>
+              </span>
+            </button>
+            <button type="button" class="bm-remove" data-remove="${escapeHtml(bookmark.id)}" title="Remove bookmark" aria-label="Remove ${escapeHtml(bookmark.title)}">
+              ${icon('close', { size: 12 })}
+            </button>
+          </div>`;
+        }).join('')}
+      </div>` : `
+      <div class="bm-empty">
+        <span>No bookmarks yet</span>
+        <button type="button" class="bm-empty-add" data-action="add">Add the first one</button>
+      </div>`}`;
 
-    widget.querySelectorAll('.bm-item').forEach((item) => {
-      item.addEventListener('click', (event) => {
-        if (event.target.closest('[data-remove]')) return;
-        wm.open('browser', { args: { url: item.dataset.url } });
-      });
+    // The monogram is painted first; the real favicon fades in only if its
+    // host answers. One neutral fallback, never a coloured letter badge.
+    widget.querySelectorAll('.bm-favicon').forEach((img) => {
+      const show = () => img.parentElement?.classList.add('has-icon');
+      if (img.complete && img.naturalWidth > 0) show();
+      else {
+        img.addEventListener('load', show, { once: true });
+        img.addEventListener('error', () => img.parentElement?.classList.remove('has-icon'), { once: true });
+      }
+    });
+
+    widget.querySelectorAll('.bm-open').forEach((button) => {
+      button.addEventListener('click', () => wm.open('browser', { args: { url: button.dataset.url } }));
     });
     widget.querySelectorAll('[data-remove]').forEach((button) => {
-      button.addEventListener('click', async (event) => {
-        event.stopPropagation();
+      button.addEventListener('click', async () => {
         const id = button.dataset.remove;
         const next = getSettings().bookmarks.filter((bookmark) => bookmark.id !== id);
         await updateSettings({ bookmarks: next });
@@ -298,78 +340,45 @@ export function createWidgets({ wm }) {
     toast('Bookmark added', { type: 'success' });
   }
 
-  /* ------------------------------------------------------------- monitor */
-  function monitorWidget() {
+  /* ------------------------------------------------------------- session */
+  function sessionFooter() {
     if (!getSettings().widgets?.monitor) return null;
-    const widget = document.createElement('section');
-    widget.className = 'widget monitor-widget';
-    widget.innerHTML = `
-      <div class="widget-head"><span>Performance</span><span class="widget-link" data-role="fps">live</span></div>
-      <div class="mon-row">
-        <div class="mon-label"><span>JS heap</span><b data-role="heap">–</b></div>
-        <div class="mon-bar" data-role="heap-bar"><span style="width:0%"></span></div>
-      </div>
-      <div class="mon-row">
-        <div class="mon-label"><span>Local storage</span><b data-role="storage">–</b></div>
-        <div class="mon-bar" data-role="storage-bar"><span style="width:0%"></span></div>
-      </div>
-      <div class="mon-row">
-        <div class="mon-label"><span>Windows</span><b data-role="windows">0</b></div>
-      </div>
-      <div class="mon-foot"><span data-role="cores">${navigator.hardwareConcurrency || '?'} threads</span><span data-role="uptime">0s uptime</span></div>`;
-    updateMonitor(widget);
-    return widget;
+    const footer = document.createElement('footer');
+    footer.className = 'widget-session';
+    footer.innerHTML = `
+      <span data-role="windows">–</span>
+      <span class="widget-session-sep" aria-hidden="true"></span>
+      <span data-role="storage">–</span>`;
+    updateSession(footer);
+    return footer;
   }
 
-  async function updateMonitor(widget) {
-    if (!widget.isConnected) return;
-    const memory = performance.memory;
-    const heap = widget.querySelector('[data-role="heap"]');
-    const heapBar = widget.querySelector('[data-role="heap-bar"] span');
-    if (memory && memory.jsHeapSizeLimit) {
-      const used = memory.usedJSHeapSize;
-      const limit = memory.jsHeapSizeLimit;
-      const percent = Math.min(100, (used / limit) * 100);
-      if (heap) heap.textContent = `${formatBytes(used)} / ${formatBytes(limit)}`;
-      if (heapBar) heapBar.style.width = `${Math.max(percent, 1.5)}%`;
-      widget.querySelector('[data-role="heap-bar"]')?.classList.toggle('warn', percent > 72);
-    } else if (heap) {
-      heap.textContent = 'not exposed';
-    }
-
+  /** Two measured facts. No heap figure, thread count or invented "live" state. */
+  async function updateSession(footer) {
+    if (!footer.isConnected) return;
     const windows = wm.list();
-    const openCount = windows.filter((win) => !win.minimized).length;
-    const winEl = widget.querySelector('[data-role="windows"]');
-    if (winEl) winEl.textContent = `${openCount} open · ${windows.length} total`;
-
-    const uptimeEl = widget.querySelector('[data-role="uptime"]');
-    if (uptimeEl) {
-      const seconds = Math.floor(performance.now() / 1000);
-      uptimeEl.textContent = seconds < 60
-        ? `${seconds}s uptime`
-        : `${Math.floor(seconds / 60)}m ${seconds % 60}s uptime`;
+    const open = windows.filter((win) => !win.minimized).length;
+    const winEl = footer.querySelector('[data-role="windows"]');
+    if (winEl) {
+      winEl.textContent = open === 0 ? 'No windows open' : `${open} window${open === 1 ? '' : 's'} open`;
     }
-
     try {
       const stats = await FS.stats();
-      const estimate = await navigator.storage?.estimate?.();
-      const quota = estimate?.quota || 0;
-      const used = estimate?.usage || stats.bytes;
-      const storeText = widget.querySelector('[data-role="storage"]');
-      if (storeText) storeText.textContent = `${formatBytes(used)}${quota ? ` / ${formatBytes(quota)}` : ''}`;
-      const bar = widget.querySelector('[data-role="storage-bar"] span');
-      if (bar) bar.style.width = `${quota ? Math.min(100, Math.max(1.5, (used / quota) * 100)) : 2}%`;
-      const footer = widget.querySelector('[data-role="cores"]');
-      if (footer && footer.dataset.title !== '1') {
-        footer.title = `${stats.files} files · ${stats.folders} folders · ${formatBytes(stats.bytes)} in RadonOS files`;
+      const storageEl = footer.querySelector('[data-role="storage"]');
+      if (storageEl) {
+        storageEl.textContent = `${formatBytes(stats.bytes)} in local files`;
+        storageEl.title = `${stats.files} files · ${stats.folders} folders`;
       }
-    } catch { /* storage estimate is optional */ }
+    } catch { /* storage stats are optional */ }
   }
 
   /* -------------------------------------------------------------- render */
   function render() {
     const settings = getSettings();
     clearInterval(monitorTimer);
+    clearTimeout(sessionTimer);
+    wmUnsubscribe?.();
+    wmUnsubscribe = null;
     monitorTimer = null;
     syncVisibility(settings);
     host.innerHTML = '';
@@ -379,16 +388,22 @@ export function createWidgets({ wm }) {
       weatherWidget(settings),
       notesWidget(settings),
       bookmarksWidget(settings),
-      monitorWidget(),
+      sessionFooter(),
     ].filter(Boolean);
 
     nodes.forEach((node) => host.appendChild(node));
     relevantKey = relevantSettings();
 
-    const monitorNode = nodes.find((node) => node.classList.contains('monitor-widget'));
-    if (monitorNode) {
-      updateMonitor(monitorNode);
-      monitorTimer = setInterval(() => updateMonitor(monitorNode), 2500);
+    const sessionNode = nodes.find((node) => node.classList.contains('widget-session'));
+    if (sessionNode) {
+      updateSession(sessionNode);
+      // Follow window opens, closes and focus changes without waiting for the
+      // slow interval, so the measured footer never reports a stale count.
+      wmUnsubscribe = wm.subscribe(() => {
+        clearTimeout(sessionTimer);
+        sessionTimer = setTimeout(() => updateSession(sessionNode), 120);
+      });
+      monitorTimer = setInterval(() => updateSession(sessionNode), 5000);
     }
 
     if (!nodes.length) {
@@ -410,6 +425,8 @@ export function createWidgets({ wm }) {
     refresh: render,
     destroy() {
       clearInterval(monitorTimer);
+      clearTimeout(sessionTimer);
+      wmUnsubscribe?.();
       unsubscribe.then((off) => off?.());
     },
   };

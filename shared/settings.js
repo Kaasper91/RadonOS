@@ -12,7 +12,7 @@ export const DEFAULT_SETTINGS = {
   installedAt: null,
   theme: 'dark', // dark | light | auto
   palette: 'midnight', // midnight | lavender | sage | peach
-  accent: '#5b9dff',
+  accent: '#e0a04a',
   glass: {
     enabled: true,
     blur: 26, // px, applied to every translucent surface

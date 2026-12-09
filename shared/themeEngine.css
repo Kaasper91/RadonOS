@@ -1,242 +1,313 @@
 /* =====================================================================
-   FILE: shared/themeEngine.css
+   RadonOS design tokens
+   ---------------------------------------------------------------------
+   One system for the shell, the window chrome and all twelve apps.
 
-   The design-system layer that every RadonOS page imports through
-   shared/base.css. One visual language for the desktop, every window,
-   every menu and every control:
+   Reference   Linear's desktop app: graphite surfaces, hairline borders,
+               monochrome glyphs, a single accent, no glow.
+   Accent      halogen amber, the one colour allowed on a control.
+   Type        Inter/Segoe UI for UI, JetBrains Mono/Cascadia for code
+               and numbers.
+   Shape       12px for windows, cards, menus; 8px for controls; 6px for
+               keycaps and badges; pills only for switches and avatars.
+   Spacing     4 / 8 / 12 / 16 / 24 / 32 / 48 / 64.
 
-     - deep petrol/navy glass surfaces, hairline edges, 20px cards
-     - small uppercase section labels with wide tracking
-     - pill-shaped controls, soft translucent fills
-     - vivid gradient app tiles with a white glyph
-     - one radius scale (8 / 10 / 14 / 20 / 24)
-
-   Load order matters: this file is @import-ed at the very top of
-   base.css, so palette rules use attribute selectors strong enough to
-   win over the base :root tokens regardless of source order.
+   Every rule in every stylesheet reads these variables. A palette is a
+   retint of the neutral ramp, never a new accent: the theme setting must
+   not change what "selected" looks like.
    ===================================================================== */
 
-/* ---------------------------------------------------------------- glass */
 :root {
-  --glass-blur: 28px;
-  --glass-sat: 1.4;
-  --glass-tint: color-mix(in srgb, var(--surface-solid) 64%, transparent);
-  --glass-tint-strong: color-mix(in srgb, var(--surface-solid) 86%, transparent);
-  --glass-edge: rgba(255, 255, 255, .08);
-  --glass-sheen: linear-gradient(
-    145deg,
-    rgba(255, 255, 255, .10) 0%,
-    rgba(255, 255, 255, .02) 40%,
-    rgba(255, 255, 255, 0) 62%,
-    rgba(255, 255, 255, .045) 100%
-  );
-  --glass-stroke: linear-gradient(
-    150deg,
-    rgba(255, 255, 255, .26),
-    rgba(255, 255, 255, .03) 44%,
-    rgba(255, 255, 255, .02) 62%,
-    rgba(255, 255, 255, .13)
-  );
-  --display-shade: 0;
+  color-scheme: dark;
+
+  /* ------------------------------------------------------------- type */
+  --font: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  --mono: "JetBrains Mono", "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+
+  --fs-11: 11px;
+  --fs-12: 12px;
+  --fs-13: 13px;
+  --fs-14: 14px;
+  --fs-16: 16px;
+  --fs-20: 20px;
+  --fs-24: 24px;
+  --fs-32: 32px;
+  --fs-44: 44px;
+
+  --lh-tight: 1.2;
+  --lh-body: 1.5;
+  --track-caps: .08em;
+  --track-tight: -.01em;
+
+  /* ---------------------------------------------------------- spacing */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+  --sp-12: 48px;
+  --sp-16: 64px;
+
+  /* ------------------------------------------------------------ shape */
+  --r-sm: 6px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --r-pill: 999px;
+
+  /* ------------------------------------------------- neutral: midnight */
+  --n-0: #08090b;
+  --n-1: #0e1013;
+  --n-2: #14171b;
+  --n-3: #1a1e23;
+  --n-4: #22272d;
+  --n-5: #2b3138;
+  --n-line: rgba(255, 255, 255, .09);
+  --n-line-strong: rgba(255, 255, 255, .16);
+  --ink-1: #eceef1;
+  --ink-2: #a4acb6;
+  --ink-3: #868f9b;
+  --ink-on-accent: #14100a;
+
+  /* ----------------------------------------------------------- accent */
+  --accent: #e0a04a;
+  --accent-hover: #eeb45f;
+  --accent-press: #c98a38;
+  --accent-ink: var(--ink-on-accent);
+  --accent-soft: rgba(224, 160, 74, .14);
+  --accent-line: rgba(224, 160, 74, .45);
+  --accent-rgb: 224, 160, 74;
+  --accent-contrast: var(--ink-on-accent);
+
+  /* --------------------------------------------------------- semantics */
+  --good: #7cc4a2;
+  --good-soft: rgba(124, 196, 162, .13);
+  --warn: #e3c168;
+  --warn-soft: rgba(227, 193, 104, .13);
+  --bad: #e98b8f;
+  --bad-soft: rgba(233, 139, 143, .13);
+
+  /* --------------------------------------------------------- elevation */
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, .4);
+  --shadow-2: 0 12px 32px -12px rgba(0, 0, 0, .66);
+  --shadow-3: 0 32px 80px -24px rgba(0, 0, 0, .78), 0 1px 2px rgba(0, 0, 0, .5);
+
+  /* ------------------------------------------------------------ motion */
+  --dur-1: 120ms;
+  --dur-2: 180ms;
+  --ease: cubic-bezier(.2, .7, .3, 1);
+
+  /* ------------------------------------------------------ shell sizing */
+  --taskbar-h: 48px;
+  --taskbar-gap: 0px;
+  --glass-blur: 20px;
+  --glass-sat: 1.2;
+  --wallpaper-dim: .22;
+  --wallpaper-blur: 0px;
+
+  /* ------------------------------------------------------- legacy names
+     Older rules and JS still reference these; aliasing them here keeps a
+     missed declaration inside the same system instead of a stray colour. */
+  --bg: var(--n-1);
+  --bg-2: var(--n-0);
+  --surface: var(--n-2);
+  --surface-2: var(--n-3);
+  --surface-solid: var(--n-2);
+  --surface-raised: var(--n-3);
+  --surface-hover: var(--n-4);
+  --window-bg: var(--n-1);
+  --text: var(--ink-1);
+  --text-dim: var(--ink-2);
+  --text-faint: var(--ink-3);
+  --border: var(--n-line);
+  --border-strong: var(--n-line-strong);
+  --danger: var(--bad);
+  --success: var(--good);
+  --warning: var(--warn);
+  --radius-xs: var(--r-sm);
+  --radius-sm: var(--r-md);
+  --radius: var(--r-lg);
+  --radius-lg: var(--r-lg);
+  --radius-xl: var(--r-lg);
+  --shadow-sm: var(--shadow-1);
+  --shadow-md: var(--shadow-2);
+  --shadow-lg: var(--shadow-3);
+
+  /* Glass is now one surface, not a material for everything. */
+  --glass-tint: var(--n-2);
+  --glass-tint-strong: var(--n-2);
+  --glass-edge: var(--n-line);
+  --glass-sheen: none;
+  --glass-stroke: none;
 }
 
-[data-theme="light"] {
-  --glass-edge: rgba(13, 23, 38, .08);
-  --glass-sheen: linear-gradient(
-    145deg,
-    rgba(255, 255, 255, .9) 0%,
-    rgba(255, 255, 255, .34) 45%,
-    rgba(255, 255, 255, .08) 100%
-  );
-  --glass-stroke: linear-gradient(
-    150deg,
-    rgba(255, 255, 255, .95),
-    rgba(13, 23, 38, .06) 42%,
-    rgba(13, 23, 38, .04) 64%,
-    rgba(255, 255, 255, .8)
-  );
+/* ------------------------------------------------------- palette: lavender */
+:root[data-palette="lavender"] {
+  --n-0: #09080e;
+  --n-1: #100f16;
+  --n-2: #16141d;
+  --n-3: #1d1a25;
+  --n-4: #26222f;
+  --n-5: #302b3b;
+  --n-line: rgba(228, 224, 255, .09);
+  --n-line-strong: rgba(228, 224, 255, .17);
+  --ink-1: #eeeef5;
+  --ink-2: #aba8bb;
+  --ink-3: #8b8799;
 }
 
-/* Users can turn the effect off entirely (low-end GPUs, readability). */
-[data-glass="flat"] {
+/* ----------------------------------------------------------- palette: sage */
+:root[data-palette="sage"] {
+  --n-0: #070b09;
+  --n-1: #0e1211;
+  --n-2: #141a18;
+  --n-3: #1a211e;
+  --n-4: #222b27;
+  --n-5: #2b3531;
+  --n-line: rgba(214, 240, 226, .09);
+  --n-line-strong: rgba(214, 240, 226, .17);
+  --ink-1: #e9efec;
+  --ink-2: #a3b0aa;
+  --ink-3: #838f89;
+}
+
+/* ---------------------------------------------------------- palette: peach */
+:root[data-palette="peach"] {
+  --n-0: #0b0807;
+  --n-1: #12100e;
+  --n-2: #191512;
+  --n-3: #201b17;
+  --n-4: #29231e;
+  --n-5: #332b25;
+  --n-line: rgba(255, 235, 220, .09);
+  --n-line-strong: rgba(255, 235, 220, .17);
+  --ink-1: #f0eae4;
+  --ink-2: #b3a89e;
+  --ink-3: #978c82;
+}
+
+/* ============================================================ light mode */
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --n-0: #e7e9ec;
+  --n-1: #f2f3f5;
+  --n-2: #ffffff;
+  --n-3: #f1f3f5;
+  --n-4: #e7eaee;
+  --n-5: #dce1e7;
+  --n-line: rgba(18, 24, 32, .10);
+  --n-line-strong: rgba(18, 24, 32, .18);
+  --ink-1: #14171b;
+  --ink-2: #4d555f;
+  --ink-3: #5f6975;
+  --ink-on-accent: #ffffff;
+  --accent-contrast: #ffffff;
+
+  --accent: #96601a;
+  --accent-hover: #7d4f12;
+  --accent-press: #68410d;
+  /* Follow whichever accent the runtime paints; JS overrides --accent-contrast
+     with dark ink for bright accents and white for genuinely dark ones. */
+  --accent-ink: var(--accent-contrast);
+  --accent-soft: rgba(150, 96, 26, .12);
+  --accent-line: rgba(150, 96, 26, .40);
+  --accent-rgb: 150, 96, 26;
+
+  --good: #2f7d5b;
+  --good-soft: rgba(47, 125, 91, .12);
+  --warn: #8a6414;
+  --warn-soft: rgba(138, 100, 20, .12);
+  --bad: #b03a44;
+  --bad-soft: rgba(176, 58, 68, .10);
+
+  --shadow-1: 0 1px 2px rgba(20, 26, 34, .10);
+  --shadow-2: 0 12px 28px -14px rgba(20, 26, 34, .30);
+  --shadow-3: 0 30px 64px -24px rgba(20, 26, 34, .38), 0 1px 2px rgba(20, 26, 34, .12);
+  --wallpaper-dim: .10;
+}
+
+:root[data-theme="light"][data-palette="lavender"] {
+  --n-0: #e8e6ef;
+  --n-1: #f3f1f9;
+  --n-2: #ffffff;
+  --n-3: #f4f2fa;
+  --n-4: #eae7f3;
+  --n-5: #dfdaee;
+  --n-line: rgba(40, 30, 60, .11);
+  --n-line-strong: rgba(40, 30, 60, .19);
+  --ink-1: #17131f;
+  --ink-2: #514b5e;
+  --ink-3: #6e677c;
+}
+
+:root[data-theme="light"][data-palette="sage"] {
+  --n-0: #e5ebe8;
+  --n-1: #f1f5f2;
+  --n-2: #ffffff;
+  --n-3: #f2f7f4;
+  --n-4: #e8efeb;
+  --n-5: #dde6e1;
+  --n-line: rgba(18, 42, 32, .11);
+  --n-line-strong: rgba(18, 42, 32, .19);
+  --ink-1: #121915;
+  --ink-2: #49554f;
+  --ink-3: #67746d;
+}
+
+:root[data-theme="light"][data-palette="peach"] {
+  --n-0: #efe7e1;
+  --n-1: #f8f3ef;
+  --n-2: #ffffff;
+  --n-3: #faf5f1;
+  --n-4: #f0e7df;
+  --n-5: #e6dad0;
+  --n-line: rgba(48, 32, 20, .11);
+  --n-line-strong: rgba(48, 32, 20, .19);
+  --ink-1: #1b1511;
+  --ink-2: #554a42;
+  --ink-3: #72655b;
+}
+
+/* Users can switch the one translucent surface off (low-end GPUs). */
+:root[data-glass="flat"] {
   --glass-blur: 0px;
   --glass-sat: 1;
-  --glass-sheen: none;
 }
 
-/* --------------------------------------------------------- palettes: dark */
-:root[data-palette="midnight"] {
-  --bg: #071522;
-  --bg-2: #0a1e2f;
-  --surface: rgba(10, 24, 40, .60);
-  --surface-2: rgba(19, 37, 57, .68);
-  --surface-solid: #0a1929;
-  --window-bg: rgba(7, 17, 30, .90);
-  --border: rgba(255, 255, 255, .07);
-  --border-strong: rgba(255, 255, 255, .13);
-}
-
-:root[data-palette="lavender"] {
-  --bg: #0d0f1f;
-  --bg-2: #151831;
-  --surface: rgba(22, 26, 48, .62);
-  --surface-2: rgba(33, 38, 66, .70);
-  --surface-solid: #141830;
-  --window-bg: rgba(12, 14, 29, .90);
-  --border: rgba(199, 205, 255, .10);
-  --border-strong: rgba(199, 205, 255, .20);
-}
-
-:root[data-palette="sage"] {
-  --bg: #071a19;
-  --bg-2: #0c2624;
-  --surface: rgba(13, 35, 33, .62);
-  --surface-2: rgba(21, 48, 45, .70);
-  --surface-solid: #0e2322;
-  --window-bg: rgba(9, 26, 25, .90);
-  --border: rgba(180, 240, 220, .10);
-  --border-strong: rgba(180, 240, 220, .20);
-}
-
-:root[data-palette="peach"] {
-  --bg: #1a1310;
-  --bg-2: #261a15;
-  --surface: rgba(42, 29, 24, .62);
-  --surface-2: rgba(56, 39, 32, .70);
-  --surface-solid: #1f1714;
-  --window-bg: rgba(28, 19, 15, .90);
-  --border: rgba(255, 205, 170, .12);
-  --border-strong: rgba(255, 205, 170, .24);
-}
-
-/* -------------------------------------------------------- palettes: light */
-[data-theme="light"][data-palette="midnight"] {
-  --bg: #eef3f7;
-  --bg-2: #e2eaf1;
-  --surface: rgba(255, 255, 255, .74);
-  --surface-2: rgba(255, 255, 255, .93);
-  --surface-solid: #f7fafc;
-  --window-bg: rgba(249, 251, 253, .94);
-  --border: rgba(13, 30, 45, .10);
-  --border-strong: rgba(13, 30, 45, .20);
-}
-
-[data-theme="light"][data-palette="lavender"] {
-  --bg: #f3f1fc;
-  --bg-2: #e7e3f7;
-  --surface: rgba(255, 255, 255, .76);
-  --surface-2: rgba(255, 255, 255, .94);
-  --surface-solid: #faf8ff;
-  --window-bg: rgba(251, 249, 255, .95);
-  --border: rgba(76, 46, 132, .12);
-  --border-strong: rgba(76, 46, 132, .22);
-}
-
-[data-theme="light"][data-palette="sage"] {
-  --bg: #edf5f0;
-  --bg-2: #dfece5;
-  --surface: rgba(255, 255, 255, .76);
-  --surface-2: rgba(255, 255, 255, .94);
-  --surface-solid: #f8fcf9;
-  --window-bg: rgba(249, 253, 250, .95);
-  --border: rgba(20, 62, 45, .12);
-  --border-strong: rgba(20, 62, 45, .22);
-}
-
-[data-theme="light"][data-palette="peach"] {
-  --bg: #fdf4ee;
-  --bg-2: #f6e7db;
-  --surface: rgba(255, 255, 255, .78);
-  --surface-2: rgba(255, 255, 255, .95);
-  --surface-solid: #fffaf6;
-  --window-bg: rgba(255, 251, 248, .96);
-  --border: rgba(94, 48, 24, .13);
-  --border-strong: rgba(94, 48, 24, .23);
-}
-
-/* ---------------------------------------------------------- surfaces */
+/* --------------------------------------------------------------- surfaces */
 .ros-glass {
-  position: relative;
-  background: var(--glass-tint);
-  border: 1px solid var(--glass-edge);
-  border-radius: var(--radius-lg);
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
-  box-shadow: var(--shadow-md);
-  overflow: hidden;
+  background: var(--n-2);
+  border: 1px solid var(--n-line);
+  border-radius: var(--r-lg);
 }
 
-/* A 1px gradient rim, painted above the fill but below the content. */
-.ros-glass::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  padding: 1px;
-  background: var(--glass-stroke);
-  -webkit-mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  pointer-events: none;
-  opacity: .7;
-}
-
-.ros-glass::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: var(--glass-sheen);
-  pointer-events: none;
-  opacity: .45;
-}
-
-.ros-glass > * {
-  position: relative;
-  z-index: 1;
-}
-
-/* The one card recipe used by widgets, settings groups and app panels. */
 .ros-card {
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--border);
-  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  background: var(--n-2);
+  border: 1px solid var(--n-line);
+  border-radius: var(--r-lg);
 }
 
-/* Section labels: WEER / NOTITIES / FAVORIETEN rhythm. */
+/* Section labels: short, uppercase, never used for body text. */
 .ros-label {
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: .14em;
+  font-size: var(--fs-11);
+  font-weight: 600;
+  letter-spacing: var(--track-caps);
   text-transform: uppercase;
-  color: var(--text-faint);
+  color: var(--ink-3);
 }
 
-/* ---------------------------------------------------------- app tiles */
-/* Vivid rounded-square tile shared by desktop icons, the start menu and
-   anywhere else an app needs its identity mark. --tile-color comes from
-   shared/registry.js. */
+/* ------------------------------------------------------------ app tiles
+   Monochrome on purpose: twelve saturated tiles read as noise, a neutral
+   tile with a clear glyph reads as a product. Identity colour is kept in
+   shared/registry.js for future use but is not painted. */
 .ros-tile {
   display: grid;
   place-items: center;
-  color: #fff;
-  background:
-    linear-gradient(160deg,
-      color-mix(in srgb, var(--tile-color, #5b9dff) 74%, #ffffff) 0%,
-      var(--tile-color, #5b9dff) 48%,
-      color-mix(in srgb, var(--tile-color, #5b9dff) 78%, #04101d) 100%);
-  box-shadow:
-    0 10px 24px color-mix(in srgb, var(--tile-color, #5b9dff) 30%, transparent),
-    inset 0 1px 0 rgba(255, 255, 255, .38),
-    inset 0 -1px 0 rgba(0, 0, 0, .18);
-}
-
-[data-theme="light"] .ros-tile {
-  box-shadow:
-    0 8px 20px color-mix(in srgb, var(--tile-color, #5b9dff) 26%, transparent),
-    inset 0 1px 0 rgba(255, 255, 255, .55);
+  color: var(--ink-1);
+  background: var(--n-3);
+  border: 1px solid var(--n-line);
+  border-radius: var(--r-md);
 }
 
 /* ---------------------------------------------------------------- ranges */
@@ -244,7 +315,8 @@
   -webkit-appearance: none;
   appearance: none;
   width: 100%;
-  height: 22px;
+  height: 20px;
+  margin: 0;
   background: transparent;
   cursor: pointer;
   accent-color: var(--accent);
@@ -252,10 +324,10 @@
 
 .ros-range::-webkit-slider-runnable-track {
   height: 4px;
-  border-radius: 99px;
+  border-radius: var(--r-pill);
   background:
     linear-gradient(90deg, var(--accent) 0 var(--fill, 50%), transparent var(--fill, 50%)),
-    color-mix(in srgb, var(--text) 14%, transparent);
+    var(--n-5);
 }
 
 .ros-range::-webkit-slider-thumb {
@@ -265,84 +337,94 @@
   height: 14px;
   margin-top: -5px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--ink-1);
   border: 0;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, .45), 0 0 0 .5px rgba(0, 0, 0, .12);
-  transition: transform .12s var(--ease);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .28);
+  transition: transform var(--dur-1) var(--ease);
 }
 
 .ros-range:hover::-webkit-slider-thumb { transform: scale(1.08); }
 .ros-range:active::-webkit-slider-thumb { transform: scale(1.16); }
-.ros-range:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 99px; }
+.ros-range:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: var(--r-pill);
+}
 .ros-range::-moz-range-track {
   height: 4px;
-  border-radius: 99px;
-  background: color-mix(in srgb, var(--text) 14%, transparent);
+  border-radius: var(--r-pill);
+  background: var(--n-5);
 }
-.ros-range::-moz-range-progress { height: 4px; border-radius: 99px; background: var(--accent); }
+.ros-range::-moz-range-progress {
+  height: 4px;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+}
 .ros-range::-moz-range-thumb {
   width: 13px;
   height: 13px;
-  border-radius: 50%;
-  background: #fff;
   border: 0;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, .45);
+  border-radius: 50%;
+  background: var(--ink-1);
 }
 
-/* -------------------------------------------------------------- segmented */
+/* ------------------------------------------------------------- segmented */
 .ros-segmented {
   display: inline-flex;
-  padding: 3px;
+  padding: 2px;
   gap: 2px;
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--text) 6%, transparent);
-  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--n-3);
+  border: 1px solid var(--n-line);
 }
 
 .ros-segmented button {
-  height: 27px;
-  min-width: 46px;
-  padding: 0 11px;
-  border-radius: 9px;
-  font-size: 12px;
-  font-weight: 550;
-  color: var(--text-dim);
-  transition: background .14s var(--ease), color .14s, box-shadow .14s;
+  height: 26px;
+  min-width: 44px;
+  padding: 0 10px;
+  border-radius: var(--r-sm);
+  font-size: var(--fs-12);
+  font-weight: 500;
+  color: var(--ink-2);
+  transition: background var(--dur-1) var(--ease), color var(--dur-1);
 }
 
-.ros-segmented button:hover { color: var(--text); }
+.ros-segmented button:hover { color: var(--ink-1); }
+
 .ros-segmented button[aria-pressed="true"] {
-  background: color-mix(in srgb, var(--text) 13%, transparent);
-  color: var(--text);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12);
+  background: var(--n-5);
+  color: var(--ink-1);
 }
 
-/* -------------------------------------------------------------- swatches */
-.ros-swatches { display: flex; gap: 9px; flex-wrap: wrap; }
+.ros-segmented button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
 
+/* --------------------------------------------------------------- swatch */
 .ros-swatch {
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, .12);
-  position: relative;
-  transition: transform .12s var(--ease), box-shadow .15s;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--n-line-strong);
+  display: grid;
+  place-items: center;
+  color: #fff;
+  transition: transform var(--dur-1) var(--ease), box-shadow var(--dur-1);
 }
 
 .ros-swatch:hover { transform: translateY(-1px); }
-.ros-swatch[aria-pressed="true"] {
-  box-shadow: 0 0 0 2px var(--surface-solid), 0 0 0 4px var(--accent);
+
+.ros-swatch .ros-icon {
+  color: #fff;
+  background: rgba(0, 0, 0, .42);
+  border-radius: 50%;
+  padding: 2px;
 }
-
-.ros-swatch .ros-icon { position: absolute; inset: 0; margin: auto; color: #fff; }
-
-/* --------------------------------------------------------- display shade */
-.display-shade {
-  position: fixed;
-  inset: 0;
-  z-index: 1100;
-  background: #000;
-  opacity: var(--display-shade, 0);
-  pointer-events: none;
-  transition: opacity .2s var(--ease);
+.ros-swatch[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--n-2), 0 0 0 4px var(--accent);
+}
+.ros-swatch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }

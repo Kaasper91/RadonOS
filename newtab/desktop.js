@@ -5,9 +5,9 @@ import { showContextMenu, promptDialog, toast, escapeHtml, confirmDialog } from 
 import { playClick } from '../shared/audio.js';
 import * as FS from '../shared/fs.js';
 
-const CELL_W = 96;
-const CELL_H = 114;
-const PAD = 6;
+const CELL_W = 92;
+const CELL_H = 108;
+const PAD = 0;
 
 const appKey = (id) => `app:${id}`;
 const shortcutKey = (id) => `shortcut:${id}`;
@@ -103,7 +103,6 @@ export function createDesktop({ wm }) {
       node.innerHTML = `
         <span class="icon-tile${entry.kind === 'shortcut' ? ' shortcut' : ''}">${icon(entry.icon, { size: 24 })}</span>
         <span class="desktop-icon-label">${escapeHtml(entry.name)}</span>`;
-      node.style.setProperty('--tile-color', entry.color);
       if (selected.has(entry.key)) node.classList.add('selected');
 
       node.addEventListener('pointerdown', (event) => onIconPointerDown(entry, node, event));
@@ -144,6 +143,7 @@ export function createDesktop({ wm }) {
       settings.hiddenIcons,
       settings.iconSize,
       settings.iconLabels,
+      settings.desktopNotes,
     ]);
   }
 
@@ -152,8 +152,11 @@ export function createDesktop({ wm }) {
   }
 
   function layout() {
-    const rect = surface.getBoundingClientRect();
-    const rows = Math.max(1, Math.floor((rect.height - PAD * 2) / CELL_H));
+    // A shelf reads as a real object: four columns on a desktop, three when
+    // the window gets narrow. Rows follow from the entries, so the grid never
+    // stretches to fill a tall empty surface.
+    const columns = window.innerWidth < 900 ? 3 : 4;
+    const rows = Math.max(1, Math.ceil(entries.length / columns));
     entries.forEach((entry, index) => {
       const node = iconNodes.get(entry.key);
       if (!node) return;
@@ -162,7 +165,9 @@ export function createDesktop({ wm }) {
       node.style.left = `${PAD + column * CELL_W}px`;
       node.style.top = `${PAD + row * CELL_H}px`;
     });
+    surface.style.height = `${rows * CELL_H}px`;
     surface.dataset.rows = String(rows);
+    surface.dataset.columns = String(columns);
   }
 
   function scheduleLayout() {
@@ -191,6 +196,7 @@ export function createDesktop({ wm }) {
   /* ---------------------------------------------------------------- open */
   function openEntry(entry) {
     playClick();
+    clearSelection();
     if (entry.kind === 'shortcut') {
       wm.open('browser', { args: { url: entry.url } });
       return;
@@ -235,9 +241,10 @@ export function createDesktop({ wm }) {
 
       const rect = surface.getBoundingClientRect();
       const rows = Math.max(1, Number(surface.dataset.rows) || 1);
+      const columns = Math.max(1, Number(surface.dataset.columns) || 4);
       const centerX = upEvent.clientX - rect.left;
       const centerY = upEvent.clientY - rect.top;
-      const column = Math.max(0, Math.floor((centerX - PAD) / CELL_W));
+      const column = Math.max(0, Math.min(columns - 1, Math.floor((centerX - PAD) / CELL_W)));
       const row = Math.max(0, Math.min(rows - 1, Math.floor((centerY - PAD) / CELL_H)));
       const target = Math.min(entries.length - 1, column * rows + row);
       const from = entries.findIndex((item) => item.key === entry.key);
@@ -388,11 +395,15 @@ export function createDesktop({ wm }) {
       const node = document.createElement('article');
       node.className = 'desktop-note';
       node.dataset.noteId = note.id;
-      node.style.left = `${note.x ?? 240}px`;
-      node.style.top = `${note.y ?? 120}px`;
+      // A note saved on a wide screen still has to be reachable on a narrow
+      // one: keep its left edge inside the current desktop.
+      const maxX = Math.max(8, window.innerWidth - 236);
+      node.style.left = `${Math.min(Math.max(8, note.x ?? 240), maxX)}px`;
+      node.style.top = `${Math.min(Math.max(8, note.y ?? 120), Math.max(8, window.innerHeight - 160))}px`;
       node.innerHTML = `
         <header class="note-head">
           <span class="note-grip" title="Drag to move"></span>
+          <span class="note-label">Note</span>
           <button type="button" class="note-close" data-note-delete title="Remove note">×</button>
         </header>
         <div class="note-text" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true">${escapeHtml(note.text || '')}</div>`;
@@ -421,8 +432,8 @@ export function createDesktop({ wm }) {
         node.classList.add('dragging');
 
         const onMove = (moveEvent) => {
-          const x = Math.max(0, Math.min(rect.width - 60, moveEvent.clientX - rect.left - grabX));
-          const y = Math.max(0, Math.min(rect.height - 40, moveEvent.clientY - rect.top - grabY));
+          const x = Math.max(0, Math.min(rect.width - node.offsetWidth, moveEvent.clientX - rect.left - grabX));
+          const y = Math.max(0, Math.min(rect.height - 48, moveEvent.clientY - rect.top - grabY));
           node.style.left = `${x}px`;
           node.style.top = `${y}px`;
         };
@@ -517,12 +528,13 @@ export function createDesktop({ wm }) {
       if (event.button !== 0 || event.target !== surface) return;
       clearSelection();
       const rect = surface.getBoundingClientRect();
+      const deskRect = desktop.getBoundingClientRect();
       const startX = event.clientX;
       const startY = event.clientY;
 
       const onMove = (moveEvent) => {
-        const left = Math.min(startX, moveEvent.clientX) - rect.left;
-        const top = Math.min(startY, moveEvent.clientY) - rect.top;
+        const left = Math.min(startX, moveEvent.clientX) - deskRect.left;
+        const top = Math.min(startY, moveEvent.clientY) - deskRect.top;
         const width = Math.abs(moveEvent.clientX - startX);
         const height = Math.abs(moveEvent.clientY - startY);
         if (width < 3 && height < 3) return;
@@ -531,7 +543,7 @@ export function createDesktop({ wm }) {
         });
         marquee.hidden = false;
 
-        const box = { left: rect.left + left, top: rect.top + top, right: rect.left + left + width, bottom: rect.top + top + height };
+        const box = { left: deskRect.left + left, top: deskRect.top + top, right: deskRect.left + left + width, bottom: deskRect.top + top + height };
         for (const [key, node] of iconNodes) {
           const iconRect = node.getBoundingClientRect();
           const hit = iconRect.left < box.right && iconRect.right > box.left

@@ -407,7 +407,7 @@ export function createCommandBar({ wm, taskbar, desktop, controlCenter }) {
       html += `
         <button type="button" class="cmdk-item${itemIndex === index ? ' active' : ''}" data-index="${itemIndex}"
           role="option" aria-selected="${itemIndex === index}">
-          <span class="cmdk-icon"${entry.color ? ` style="color:${entry.color}"` : ''}>${icon(entry.iconName || 'file', { size: 16 })}</span>
+          <span class="cmdk-icon">${icon(entry.iconName || 'file', { size: 16 })}</span>
           <span class="cmdk-text">
             <span class="cmdk-title">${escapeHtml(entry.title)}</span>
             <span class="cmdk-sub">${escapeHtml(entry.subtitle || '')}</span>

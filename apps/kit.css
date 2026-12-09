@@ -1,95 +1,274 @@
-/* Shared chrome for the small utility apps (Calculator, Clock, Calendar,
-   Notes, System Monitor, Help). Each app keeps its own behaviour in app.js;
-   this file only holds layout they would otherwise repeat. */
+/* =====================================================================
+   Shared layout for the small utility apps: Calculator, Clock, Calendar,
+   Notes, System Monitor and Help. Behaviour stays in each app.js.
+   ===================================================================== */
 
 .app-shell { display: grid; grid-template-rows: auto 1fr auto; height: 100%; }
-.pane { padding: 14px 16px; overflow: auto; }
-.pane-split { display: grid; grid-template-columns: 220px 1fr; height: 100%; min-height: 0; }
-.pane-side { border-right: 1px solid var(--border); overflow: auto; padding: 8px; display: grid; gap: 2px; align-content: start; }
-.pane-main { overflow: auto; padding: 14px 16px; }
-.empty-hint { color: var(--text-faint); font-size: 12.5px; line-height: 1.6; max-width: 46ch; }
+.pane { display: block; padding: var(--sp-4); overflow: auto; }
+.pane-split { display: grid; grid-template-columns: 216px 1fr; height: 100%; min-height: 0; }
+.pane-side {
+  border-right: 1px solid var(--n-line);
+  overflow: auto;
+  padding: var(--sp-2);
+  display: grid;
+  gap: 1px;
+  align-content: start;
+}
+.pane-main { overflow: auto; padding: var(--sp-4); }
+.empty-hint { color: var(--ink-3); font-size: var(--fs-12); line-height: var(--lh-body); max-width: 48ch; }
 .big-readout { font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
-.muted { color: var(--text-dim); }
+.muted { color: var(--ink-3); font-size: var(--fs-12); }
 
-/* ---------------------------------------------------------- calculator */
+/* ----------------------------------------------------------- calculator */
 .calc-shell { display: grid; grid-template-rows: auto 1fr; height: 100%; }
+
 .calc-screen {
-  display: grid; justify-items: end; gap: 4px;
-  padding: 18px 20px 12px; border-bottom: 1px solid var(--border);
+  display: grid;
+  justify-items: end;
+  gap: var(--sp-1);
+  padding: var(--sp-4) var(--sp-4) var(--sp-3);
+  border-bottom: 1px solid var(--n-line);
 }
-.calc-expr { font-size: 12px; color: var(--text-faint); min-height: 16px; font-variant-numeric: tabular-nums; }
-.calc-out { font-size: 34px; font-weight: 300; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
-.calc-pad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 12px; align-content: start; }
+
+.calc-expr {
+  font-size: var(--fs-12);
+  color: var(--ink-3);
+  min-height: 16px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
+.calc-out {
+  font-size: var(--fs-32);
+  font-weight: 300;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.02em;
+  color: var(--ink-1);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
+.calc-pad {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--sp-1);
+  padding: var(--sp-3);
+  align-content: start;
+}
+
 .calc-key {
-  height: 46px; border-radius: 9px; border: 1px solid var(--border);
-  background: color-mix(in srgb, var(--surface) 62%, transparent);
-  color: var(--text); font: inherit; font-size: 15px; cursor: pointer;
-  transition: background .12s, border-color .12s, transform .1s;
+  height: 44px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--n-line);
+  background: var(--n-3);
+  color: var(--ink-1);
+  font: inherit;
+  font-size: var(--fs-16);
+  cursor: pointer;
+  transition: background var(--dur-1), border-color var(--dur-1), color var(--dur-1);
 }
-.calc-key:hover { background: color-mix(in srgb, var(--accent) 16%, transparent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
-.calc-key:active { transform: scale(.97); }
-.calc-key.op { color: color-mix(in srgb, var(--accent) 78%, white); }
-.calc-key.eq { background: color-mix(in srgb, var(--accent) 26%, transparent); border-color: color-mix(in srgb, var(--accent) 48%, transparent); }
+.calc-key:hover { background: var(--n-4); border-color: var(--n-line-strong); }
+.calc-key:active { background: var(--n-5); }
+.calc-key:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.calc-key.op { color: var(--accent); font-weight: 500; }
+.calc-key.eq { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.calc-key.eq:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
 .calc-key.wide { grid-column: span 2; }
 
-/* --------------------------------------------------------------- clock */
-.clock-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+/* ---------------------------------------------------------------- clock */
+.clock-grid { display: grid; gap: var(--sp-3); grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); }
+
 .clock-card {
-  border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px;
-  background: color-mix(in srgb, var(--surface) 54%, transparent);
+  border: 1px solid var(--n-line);
+  border-radius: var(--r-lg);
+  padding: var(--sp-3);
+  background: var(--n-2);
 }
-.clock-city { font-size: 11.5px; color: var(--text-faint); text-transform: uppercase; letter-spacing: .08em; }
-.clock-time-big { font-size: 24px; font-weight: 340; font-variant-numeric: tabular-nums; margin-top: 4px; }
-.clock-zone { font-size: 11px; color: var(--text-faint); margin-top: 2px; }
-.stopwatch { display: grid; gap: 10px; justify-items: center; padding: 18px 0 6px; }
-.stopwatch-time { font-size: 42px; font-weight: 250; font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
-.stopwatch-actions { display: flex; gap: 8px; }
+.clock-city {
+  font-size: var(--fs-11);
+  color: var(--ink-3);
+  text-transform: uppercase;
+  letter-spacing: var(--track-caps);
+  font-weight: 600;
+}
+.clock-time-big {
+  font-size: var(--fs-24);
+  font-weight: 300;
+  color: var(--ink-1);
+  font-variant-numeric: tabular-nums;
+  margin-top: var(--sp-1);
+  letter-spacing: -.01em;
+}
+.clock-zone { font-size: var(--fs-11); color: var(--ink-3); margin-top: 2px; }
 
-/* ------------------------------------------------------------ calendar */
-.cal-head { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--border); }
-.cal-month { font-size: 14px; font-weight: 600; min-width: 150px; }
-.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; padding: 12px 14px; }
-.cal-dow { text-align: center; font-size: 10.5px; color: var(--text-faint); text-transform: uppercase; letter-spacing: .06em; padding-bottom: 4px; }
+.stopwatch { display: grid; gap: var(--sp-3); justify-items: center; padding: var(--sp-6) 0 var(--sp-2); }
+.stopwatch-time {
+  font-size: var(--fs-44);
+  font-weight: 200;
+  color: var(--ink-1);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.03em;
+}
+.stopwatch-actions { display: flex; gap: var(--sp-2); }
+
+/* ------------------------------------------------------------- calendar */
+/* Calendar stacks the month grid over the selected day's note; the shared
+   app body is a flex row for sidebar apps. */
+.cal-body { display: flex; flex-direction: column; }
+
+.cal-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border-bottom: 1px solid var(--n-line);
+  background: var(--n-2);
+}
+.cal-month { font-size: var(--fs-14); font-weight: 600; min-width: 118px; color: var(--ink-1); }
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  grid-template-rows: auto;
+  grid-auto-rows: minmax(30px, 1fr);
+  gap: 2px;
+  padding: var(--sp-3);
+  flex: 1;
+  min-height: 0;
+}
+.cal-dow {
+  text-align: center;
+  font-size: var(--fs-12);
+  color: var(--ink-3);
+  text-transform: uppercase;
+  letter-spacing: var(--track-caps);
+  font-weight: 600;
+  padding-bottom: var(--sp-1);
+}
 .cal-day {
-  aspect-ratio: 1 / 1; display: grid; place-items: center; border-radius: 8px;
-  border: 1px solid transparent; background: transparent; color: var(--text-dim);
-  font: inherit; font-size: 12.5px; cursor: pointer; position: relative;
+  min-height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-sm);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: var(--fs-12);
+  cursor: pointer;
+  position: relative;
+  font-variant-numeric: tabular-nums;
 }
-.cal-day:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); }
-.cal-day.out { opacity: .35; }
-.cal-day.today { border-color: color-mix(in srgb, var(--accent) 60%, transparent); color: var(--text); font-weight: 600; }
-.cal-day.selected { background: color-mix(in srgb, var(--accent) 26%, transparent); color: var(--text); }
+.cal-day:hover { background: var(--n-4); color: var(--ink-1); }
+.cal-day:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.cal-day.out { opacity: .38; }
+.cal-day.today { border-color: var(--accent); color: var(--ink-1); font-weight: 600; }
+.cal-day.selected { background: var(--accent-soft); border-color: var(--accent-line); color: var(--ink-1); }
 .cal-day.has-note::after {
-  content: ''; position: absolute; bottom: 5px; width: 4px; height: 4px;
-  border-radius: 50%; background: var(--accent);
+  content: "";
+  position: absolute;
+  bottom: 4px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--accent);
 }
-.cal-note { display: grid; gap: 8px; padding: 12px 14px; border-top: 1px solid var(--border); }
 
-/* --------------------------------------------------------------- notes */
-.note-item {
-  text-align: left; border: 1px solid transparent; border-radius: 8px;
-  background: transparent; color: var(--text); font: inherit; padding: 8px 10px;
-  cursor: pointer; display: grid; gap: 2px; width: 100%;
+.cal-note { flex: none; display: grid; gap: var(--sp-2); padding: var(--sp-3); border-top: 1px solid var(--n-line); }
+.cal-note .section-label {
+  font-size: var(--fs-12);
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink-2);
 }
-.note-item:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
-.note-item.active { background: color-mix(in srgb, var(--accent) 20%, transparent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
-.note-item strong { font-size: 12.5px; font-weight: 560; }
-.note-item small { font-size: 11px; color: var(--text-faint); }
-.note-editor { display: grid; grid-template-rows: auto 1fr; gap: 10px; height: 100%; min-height: 0; }
+
+/* ---------------------------------------------------------------- notes */
+.note-item {
+  text-align: left;
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--ink-1);
+  font: inherit;
+  padding: var(--sp-2);
+  cursor: pointer;
+  display: grid;
+  gap: 1px;
+  width: 100%;
+}
+.note-item:hover { background: var(--n-4); }
+.note-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.note-item.active { background: var(--accent-soft); border-color: var(--accent-line); }
+.note-item strong { font-size: var(--fs-12); font-weight: 500; }
+.note-item small { font-size: var(--fs-11); color: var(--ink-3); }
+
+.note-editor { display: grid; grid-template-rows: auto 1fr; gap: var(--sp-2); height: 100%; min-height: 0; }
 .note-editor .editor { min-height: 0; }
 
-/* ------------------------------------------------------------- monitor */
-.mon-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-bottom: 14px; }
-.stat-card { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; background: color-mix(in srgb, var(--surface) 50%, transparent); }
-.stat-label { font-size: 11px; color: var(--text-faint); text-transform: uppercase; letter-spacing: .07em; }
-.stat-value { font-size: 20px; font-weight: 400; margin-top: 4px; font-variant-numeric: tabular-nums; }
-.proc-row { display: flex; align-items: center; gap: 10px; padding: 7px 4px; border-bottom: 1px solid var(--border); font-size: 12.5px; }
-.proc-row img, .proc-row svg { flex: none; }
-.proc-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* -------------------------------------------------------------- monitor */
+.mon-grid {
+  display: grid;
+  gap: var(--sp-3);
+  grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
+  margin-bottom: var(--sp-4);
+}
 
-/* ---------------------------------------------------------------- help */
-.help-entry { border-bottom: 1px solid var(--border); padding: 10px 0; }
-.help-entry h4 { margin: 0 0 3px; font-size: 13px; font-weight: 560; }
-.help-entry p { margin: 0; font-size: 12.5px; color: var(--text-dim); line-height: 1.55; }
-.help-keys { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 12.5px; }
-.help-keys code { font-family: var(--mono); font-size: 11.5px; color: var(--text); }
+.stat-card {
+  border: 1px solid var(--n-line);
+  border-radius: var(--r-lg);
+  padding: var(--sp-3);
+  background: var(--n-2);
+}
+.stat-label {
+  font-size: var(--fs-11);
+  color: var(--ink-3);
+  text-transform: uppercase;
+  letter-spacing: var(--track-caps);
+  font-weight: 600;
+}
+.stat-value {
+  font-size: var(--fs-20);
+  font-weight: 400;
+  color: var(--ink-1);
+  margin-top: var(--sp-1);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.01em;
+}
+
+.proc-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-1);
+  border-bottom: 1px solid var(--n-line);
+  font-size: var(--fs-13);
+  color: var(--ink-2);
+}
+.proc-row img, .proc-row svg { flex: none; }
+.proc-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-1); }
+
+/* ----------------------------------------------------------------- help */
+.help-entry { border-bottom: 1px solid var(--n-line); padding: var(--sp-3) 0; }
+.help-entry h4 { margin: 0 0 var(--sp-1); font-size: var(--fs-13); font-weight: 600; color: var(--ink-1); }
+.help-entry p { margin: 0; font-size: var(--fs-12); color: var(--ink-2); line-height: var(--lh-body); }
+
+.help-keys {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  align-items: center;
+  padding: var(--sp-2) 0;
+  border-bottom: 1px solid var(--n-line);
+  font-size: var(--fs-12);
+  color: var(--ink-2);
+}
+.help-keys code { font-family: var(--mono); font-size: var(--fs-11); color: var(--ink-1); }
+
+@media (max-width: 560px) {
+  .pane-split { grid-template-columns: 1fr; }
+  .pane-side { border-right: 0; border-bottom: 1px solid var(--n-line); max-height: 168px; }
+  .clock-grid { grid-template-columns: 1fr 1fr; }
+  .stopwatch-time { font-size: var(--fs-32); }
+}

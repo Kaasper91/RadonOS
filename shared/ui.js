@@ -17,7 +17,7 @@ export function formatBytes(bytes) {
 export function formatDate(timestamp, { withTime = false } = {}) {
   if (!timestamp) return '-';
   const date = new Date(timestamp);
-  const text = date.toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' });
+  const text = date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
   return withTime ? `${text}, ${date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : text;
 }
 

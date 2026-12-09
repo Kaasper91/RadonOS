@@ -490,9 +490,11 @@ export class WindowManager extends EventTarget {
     const work = this.workArea;
     const width = clamp(rect.width || rect.w || app.width || 800, app.minWidth || 320, work.width);
     const height = clamp(rect.height || rect.h || app.height || 560, app.minHeight || 220, work.height);
+    // Keep a new window wholly inside the work area: a 1020px app opened on a
+    // 768px screen must be resized to fit, not hung off the right edge.
     return {
-      x: clamp(rect.x ?? 40, 0, Math.max(0, work.width - MIN_VISIBLE)),
-      y: clamp(rect.y ?? 40, 0, Math.max(0, work.height - 48)),
+      x: clamp(rect.x ?? 40, 0, Math.max(0, work.width - width)),
+      y: clamp(rect.y ?? 40, 0, Math.max(0, work.height - height)),
       width,
       height,
     };
@@ -724,8 +726,8 @@ export class WindowManager extends EventTarget {
       }
       win.rect.width = Math.min(win.rect.width, work.width);
       win.rect.height = Math.min(win.rect.height, work.height);
-      win.rect.x = clamp(win.rect.x, -win.rect.width + MIN_VISIBLE, Math.max(0, work.width - MIN_VISIBLE));
-      win.rect.y = clamp(win.rect.y, 0, Math.max(0, work.height - 42));
+      win.rect.x = clamp(win.rect.x, 0, Math.max(0, work.width - win.rect.width));
+      win.rect.y = clamp(win.rect.y, 0, Math.max(0, work.height - win.rect.height));
       this.applyRect(win);
     }
     this.persist();

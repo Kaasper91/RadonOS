@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#071522">
+  <meta name="theme-color" content="#0e1013">
   <meta name="color-scheme" content="dark light">
   <title>New Tab</title>
   <link rel="icon" href="../icons/icon-32.png">
@@ -25,7 +25,18 @@
 
   <!-- Desktop -->
   <main class="desktop" id="desktop" aria-label="Desktop">
-    <div class="icon-surface" id="icon-surface" role="list" aria-label="Desktop shortcuts"></div>
+    <section class="desk-shelf" aria-label="Applications">
+      <header class="shelf-head">
+        <span class="shelf-title">Applications</span>
+      </header>
+      <div class="icon-surface" id="icon-surface" role="list" aria-label="Desktop shortcuts"></div>
+    </section>
+
+    <div class="desk-clock" id="desk-clock" aria-hidden="true">
+      <span class="desk-clock-time" id="desk-clock-time">--:--</span>
+      <span class="desk-clock-date" id="desk-clock-date">&nbsp;</span>
+    </div>
+
     <div class="note-surface" id="note-surface" aria-label="Desktop notes"></div>
     <aside class="widgets" id="widgets" aria-label="Widgets"></aside>
     <div class="marquee" id="marquee" hidden></div>
@@ -123,7 +134,6 @@
           <span>Halogen 1.0</span>
         </div>
       </div>
-      <span class="start-session" id="start-session">Local session</span>
     </header>
 
     <div class="start-search">
@@ -136,7 +146,6 @@
       <div id="start-default">
         <div class="start-section-head">
           <span>Applications</span>
-          <span class="start-section-hint">Pinned</span>
         </div>
         <div class="start-apps" id="start-apps"></div>
       </div>
@@ -148,7 +157,6 @@
         <span class="start-avatar" id="start-avatar">RU</span>
         <span class="start-user-text">
           <strong id="start-username">Radon User</strong>
-          <small>Local · Offline-ready</small>
         </span>
       </button>
       <div class="start-actions">

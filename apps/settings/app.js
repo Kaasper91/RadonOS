@@ -36,7 +36,7 @@ const CATEGORIES = [
       {
         id: 'accent',
         title: 'Accent colour',
-        sub: 'Highlights, focus rings and taskbar glow',
+        sub: 'Highlights, focus rings and selections',
         icon: 'palette',
         render: renderAccentColour,
         summary: (settings) => ACCENTS.find((item) => item.value.toLowerCase() === settings.accent.toLowerCase())?.name || 'Custom',
@@ -344,7 +344,7 @@ function renderAccentColour(root) {
 
   root.innerHTML = group({
     title: 'Accent colour',
-    sub: 'Used for highlights, focus rings and the taskbar glow',
+    sub: 'Used for highlights, focus rings and selections',
     iconName: 'palette',
     body: `
       <div class="swatches">
@@ -382,14 +382,14 @@ function renderColourPalette(root) {
 
   root.innerHTML = group({
     title: 'Colour palette',
-    sub: 'Retints every glass surface in both light and dark mode',
+    sub: 'Retints surfaces, borders and text in both light and dark mode',
     iconName: 'palette',
     body: `
       <div class="swatches">
         ${PALETTES.map((item) => `
           <button class="swatch${paletteId === item.id ? ' active' : ''}"
             data-palette="${item.id}" title="${item.name} — ${item.note}"
-            style="background:linear-gradient(145deg, ${item.swatch}, color-mix(in srgb, ${item.swatch} 45%, #000))"></button>`).join('')}
+            style="background:linear-gradient(135deg, ${item.swatch} 0 58%, ${item.swatchLight} 58% 100%)"></button>`).join('')}
       </div>
       <div class="setting-hint">Active: <b>${palette.name}</b> — ${palette.note}. Every open window repaints immediately.</div>`,
   });
@@ -726,7 +726,7 @@ function renderWidgets(root) {
       row({ label: 'Weather', hint: 'Live forecast from Open-Meteo, cached for 30 minutes', control: toggle('widgets.weather', settings.widgets.weather) }),
       row({ label: 'Sticky note', hint: 'A scratchpad that autosaves to settings', control: toggle('widgets.notes', settings.widgets.notes) }),
       row({ label: 'Bookmarks', hint: 'Quick links that also open in the RadonOS browser', control: toggle('widgets.bookmarks', settings.widgets.bookmarks) }),
-      row({ label: 'Performance monitor', hint: 'JS heap, storage quota, window count and uptime', control: toggle('widgets.monitor', settings.widgets.monitor) }),
+      row({ label: 'Session footer', hint: 'Window count and local data size below the widgets', control: toggle('widgets.monitor', settings.widgets.monitor) }),
       row({
         label: 'Weather city',
         hint: 'Any city name Open-Meteo can geocode',

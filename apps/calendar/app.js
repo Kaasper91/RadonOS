@@ -4,6 +4,10 @@ import { paintIcons, toast } from '../../shared/ui.js';
 
 const $ = (selector) => document.querySelector(selector);
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const dateLong = new Intl.DateTimeFormat('en-GB', {
+  weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
+});
+const monthLabel = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' });
 
 const today = new Date();
 let cursor = new Date(today.getFullYear(), today.getMonth(), 1);
@@ -18,8 +22,7 @@ function notes() {
 }
 
 function paint() {
-  const monthName = cursor.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
-  $('#month-label').textContent = monthName;
+  $('#month-label').textContent = monthLabel.format(cursor);
 
   const map = notes();
   const firstWeekday = (cursor.getDay() + 6) % 7; // Monday-first grid
@@ -67,9 +70,7 @@ function paintEditor() {
   }
   textarea.disabled = false;
   const [year, month, day] = selected.split('-').map(Number);
-  $('#note-label').textContent = new Date(year, month - 1, day).toLocaleDateString(undefined, {
-    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
-  });
+  $('#note-label').textContent = dateLong.format(new Date(year, month - 1, day));
   textarea.value = notes()[selected] || '';
   $('#cal-status').textContent = textarea.value ? 'Saved' : '';
 }

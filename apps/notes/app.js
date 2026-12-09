@@ -112,8 +112,8 @@ $('#note-desktop').addEventListener('click', async () => {
       id: crypto.randomUUID(),
       sourceId: note.id,
       text: [note.title, note.body].filter(Boolean).join('\n\n'),
-      x: 260 + desktopNotes.length * 26,
-      y: 120 + desktopNotes.length * 22,
+      x: 452 + (desktopNotes.length % 4) * 26,
+      y: 152 + (desktopNotes.length % 4) * 22,
       color: 'amber',
     }],
   });
