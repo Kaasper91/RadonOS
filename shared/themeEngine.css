@@ -8,9 +8,11 @@
    Accent      violet, the one colour allowed on a control.
    Type        Inter/Segoe UI for UI, JetBrains Mono/Cascadia for code
                and numbers.
-   Shape       12px for windows, cards, menus; 8px for controls; 6px for
-               keycaps and badges; pills only for switches and avatars.
+   Shape       12px for windows, cards, menus; 8px for buttons and fields;
+               6px for items, keycaps and badges; pills only for switches,
+               chips and avatars.
    Spacing     4 / 8 / 12 / 16 / 24 / 32 / 48 / 64.
+   Motion      150ms hover, 220ms state, 450ms entrance, ease-out.
 
    Every rule in every stylesheet reads these variables. A palette is a
    retint of the neutral ramp, never a new accent: the theme setting must
@@ -28,11 +30,11 @@
   --fs-12: 12px;
   --fs-13: 13px;
   --fs-14: 14px;
+  --fs-15: 15px;
   --fs-16: 16px;
   --fs-20: 20px;
   --fs-24: 24px;
-  --fs-32: 32px;
-  --fs-44: 44px;
+  --fs-30: 30px;
 
   --lh-tight: 1.2;
   --lh-body: 1.5;
@@ -64,9 +66,12 @@
   --n-5: #2c2c31;
   --n-line: rgba(255, 255, 255, .09);
   --n-line-strong: rgba(255, 255, 255, .16);
+  /* Control boundaries (buttons, fields, switches) meet 3:1 against the
+     surfaces they sit on; hairlines above stay quiet for dividers. */
+  --n-control: rgba(255, 255, 255, .38);
   --ink-1: #ececee;
   --ink-2: #a6a6ad;
-  --ink-3: #87878f;
+  --ink-3: #98989f;
   --ink-on-accent: #14100a;
 
   /* ----------------------------------------------------------- accent */
@@ -93,9 +98,12 @@
   --shadow-3: 0 32px 80px -24px rgba(0, 0, 0, .78), 0 1px 2px rgba(0, 0, 0, .5);
 
   /* ------------------------------------------------------------ motion */
-  --dur-1: 120ms;
-  --dur-2: 180ms;
+  --dur-1: 150ms;
+  --dur-2: 220ms;
+  --dur-3: 450ms;
+  --dur-4: 600ms;
   --ease: cubic-bezier(.2, .7, .3, 1);
+  --scrim: rgba(4, 6, 9, .6);
 
   /* ------------------------------------------------------ shell sizing */
   --taskbar-h: 38px;
@@ -151,9 +159,10 @@
   --n-5: #302b3b;
   --n-line: rgba(228, 224, 255, .09);
   --n-line-strong: rgba(228, 224, 255, .17);
+  --n-control: rgba(228, 224, 255, .42);
   --ink-1: #eeeef5;
   --ink-2: #aba8bb;
-  --ink-3: #8b8799;
+  --ink-3: #9d99ab;
 }
 
 /* ----------------------------------------------------------- palette: sage */
@@ -166,9 +175,10 @@
   --n-5: #2b3531;
   --n-line: rgba(214, 240, 226, .09);
   --n-line-strong: rgba(214, 240, 226, .17);
+  --n-control: rgba(214, 240, 226, .40);
   --ink-1: #e9efec;
   --ink-2: #a3b0aa;
-  --ink-3: #838f89;
+  --ink-3: #94a19a;
 }
 
 /* ---------------------------------------------------------- palette: peach */
@@ -181,9 +191,10 @@
   --n-5: #332b25;
   --n-line: rgba(255, 235, 220, .09);
   --n-line-strong: rgba(255, 235, 220, .17);
+  --n-control: rgba(255, 235, 220, .40);
   --ink-1: #f0eae4;
   --ink-2: #b3a89e;
-  --ink-3: #978c82;
+  --ink-3: #a89d92;
 }
 
 /* ============================================================ light mode */
@@ -198,28 +209,30 @@
   --n-5: #dedee1;
   --n-line: rgba(20, 20, 24, .10);
   --n-line-strong: rgba(20, 20, 24, .18);
+  --n-control: rgba(20, 20, 24, .50);
   --ink-1: #141416;
   --ink-2: #4e4e55;
   --ink-3: #606067;
   --ink-on-accent: #ffffff;
   --accent-contrast: #ffffff;
+  --scrim: rgba(4, 6, 9, .45);
 
-  --accent: #6d4bd8;
-  --accent-hover: #5b3fc4;
-  --accent-press: #4c33a8;
+  --accent: #6544cf;
+  --accent-hover: #573ab9;
+  --accent-press: #48309e;
   /* Follow whichever accent the runtime paints; JS overrides --accent-contrast
      with dark ink for bright accents and white for genuinely dark ones. */
   --accent-ink: var(--accent-contrast);
-  --accent-soft: rgba(109, 75, 216, .12);
-  --accent-line: rgba(109, 75, 216, .40);
-  --accent-rgb: 109, 75, 216;
+  --accent-soft: rgba(101, 68, 207, .12);
+  --accent-line: rgba(101, 68, 207, .42);
+  --accent-rgb: 101, 68, 207;
 
-  --good: #2f7d5b;
-  --good-soft: rgba(47, 125, 91, .12);
-  --warn: #8a6414;
-  --warn-soft: rgba(138, 100, 20, .12);
-  --bad: #b03a44;
-  --bad-soft: rgba(176, 58, 68, .10);
+  --good: #256a50;
+  --good-soft: rgba(37, 106, 80, .12);
+  --warn: #7c5a10;
+  --warn-soft: rgba(124, 90, 16, .12);
+  --bad: #a8333e;
+  --bad-soft: rgba(168, 51, 62, .10);
 
   --shadow-1: 0 1px 2px rgba(20, 26, 34, .10);
   --shadow-2: 0 12px 28px -14px rgba(20, 26, 34, .30);
@@ -236,6 +249,7 @@
   --n-5: #dfdaee;
   --n-line: rgba(40, 30, 60, .11);
   --n-line-strong: rgba(40, 30, 60, .19);
+  --n-control: rgba(40, 30, 60, .50);
   --ink-1: #17131f;
   --ink-2: #514b5e;
   --ink-3: #6e677c;
@@ -250,6 +264,7 @@
   --n-5: #dde6e1;
   --n-line: rgba(18, 42, 32, .11);
   --n-line-strong: rgba(18, 42, 32, .19);
+  --n-control: rgba(18, 42, 32, .50);
   --ink-1: #121915;
   --ink-2: #49554f;
   --ink-3: #67746d;
@@ -264,6 +279,7 @@
   --n-5: #e6dad0;
   --n-line: rgba(48, 32, 20, .11);
   --n-line-strong: rgba(48, 32, 20, .19);
+  --n-control: rgba(48, 32, 20, .50);
   --ink-1: #1b1511;
   --ink-2: #554a42;
   --ink-3: #72655b;
@@ -375,11 +391,11 @@
   gap: 2px;
   border-radius: var(--r-md);
   background: var(--n-3);
-  border: 1px solid var(--n-line);
+  border: 1px solid var(--n-control);
 }
 
 .ros-segmented button {
-  height: 26px;
+  height: 28px;
   min-width: 44px;
   padding: 0 10px;
   border-radius: var(--r-sm);
@@ -390,6 +406,7 @@
 }
 
 .ros-segmented button:hover { color: var(--ink-1); }
+.ros-segmented button:active { background: var(--n-4); }
 
 .ros-segmented button[aria-pressed="true"] {
   background: var(--n-5);
@@ -403,8 +420,8 @@
 
 /* --------------------------------------------------------------- swatch */
 .ros-swatch {
-  width: 26px;
-  height: 26px;
+  width: 32px;
+  height: 32px;
   border-radius: var(--r-md);
   border: 1px solid var(--n-line-strong);
   display: grid;
@@ -414,6 +431,7 @@
 }
 
 .ros-swatch:hover { transform: translateY(-1px); }
+.ros-swatch:active { transform: scale(.96); }
 
 .ros-swatch .ros-icon {
   color: #fff;

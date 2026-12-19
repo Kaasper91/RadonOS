@@ -11,10 +11,10 @@
 </head>
 <body class="app app-shell">
   <div class="app-toolbar">
-    <button class="ros-btn sm primary" id="note-new"><span data-icon="plus" data-size="14"></span> New note</button>
-    <button class="ros-btn sm ghost" id="note-desktop"><span data-icon="pin" data-size="14"></span> Pin to desktop</button>
+    <button class="ros-btn sm primary" id="note-new" type="button"><span data-icon="plus" data-size="14"></span> New note</button>
+    <button class="ros-btn sm ghost" id="note-desktop" type="button"><span data-icon="pin" data-size="14"></span> Pin to desktop</button>
     <div class="tb-sep"></div>
-    <button class="ros-btn sm ghost icon" id="note-delete" data-icon="trash" data-size="15" title="Delete note"></button>
+    <button class="ros-btn sm ghost icon" id="note-delete" type="button" data-icon="trash" data-size="15" title="Delete note" aria-label="Delete note"></button>
     <span class="ros-spacer"></span>
     <span class="muted" id="note-saved"></span>
   </div>
@@ -22,9 +22,19 @@
   <div class="app-body pane-split">
     <aside class="pane-side" id="note-list"></aside>
     <div class="pane-main">
-      <div class="note-editor">
-        <input class="ros-input" id="note-title" placeholder="Note title" aria-label="Note title">
-        <textarea class="ros-textarea editor" id="note-body" placeholder="Write anything — it stays in this browser profile."></textarea>
+      <div class="note-editor" id="note-editor">
+        <input class="ros-input" id="note-title" placeholder="Title" aria-label="Note title" autocomplete="off">
+        <textarea class="ros-textarea editor" id="note-body" placeholder="Write something…" aria-label="Note body"></textarea>
+      </div>
+      <div class="pane-empty" id="note-empty" hidden>
+        <div class="ros-empty">
+          <span class="ros-empty-icon" data-icon="edit" data-size="20"></span>
+          <div class="ros-empty-title">No note selected</div>
+          <div class="ros-empty-text">Create a note to start writing.</div>
+          <div class="ros-empty-actions">
+            <button class="ros-btn sm" id="note-empty-new" type="button">New note</button>
+          </div>
+        </div>
       </div>
     </div>
   </div>

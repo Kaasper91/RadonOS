@@ -13,8 +13,8 @@
   <div class="app-toolbar">
     <span class="app-title">Clock</span>
     <div class="tb-sep"></div>
-    <button class="ros-btn sm" id="add-city" title="Add a city">Add city</button>
-    <button class="ros-btn sm ghost icon" id="remove-city" data-icon="trash" data-size="15" title="Remove the last city"></button>
+    <button class="ros-btn sm" id="add-city" type="button" title="Add a city">Add city</button>
+    <button class="ros-btn sm ghost icon" id="remove-city" type="button" data-icon="trash" data-size="15" title="Remove the last city" aria-label="Remove the last city"></button>
     <span class="ros-spacer"></span>
     <span class="muted" id="clock-format"></span>
   </div>
@@ -24,16 +24,16 @@
     <div class="stopwatch">
       <div class="stopwatch-time big-readout" id="sw-time">00:00.0</div>
       <div class="stopwatch-actions">
-        <button class="ros-btn" id="sw-toggle">Start</button>
-        <button class="ros-btn ghost" id="sw-reset">Reset</button>
-        <button class="ros-btn ghost" id="sw-lap">Lap</button>
+        <button class="ros-btn" id="sw-toggle" type="button">Start</button>
+        <button class="ros-btn ghost" id="sw-reset" type="button">Reset</button>
+        <button class="ros-btn ghost" id="sw-lap" type="button">Lap</button>
       </div>
-      <div class="empty-hint" id="sw-laps"></div>
+      <div class="empty-hint" id="sw-laps">No laps yet</div>
     </div>
   </div>
 
   <div class="app-status">
-    <span id="clock-status">World clocks follow your system time zone</span>
+    <span id="clock-status"></span>
   </div>
 
   <script type="module" src="app.js"></script>

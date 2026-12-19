@@ -2,7 +2,7 @@ import { loadSettings } from '../../shared/settings.js';
 import { initTheme } from '../../shared/theme.js';
 import { APPS } from '../../shared/registry.js';
 import { SHORTCUT_ACTIONS, SHORTCUT_GROUPS, LOCAL_KEYS, comboFor, comboLabel, getKeys } from '../../shared/shortcuts.js';
-import { paintIcons, escapeHtml } from '../../shared/ui.js';
+import { paintIcons, escapeHtml, emptyState } from '../../shared/ui.js';
 
 const $ = (selector) => document.querySelector(selector);
 
@@ -31,6 +31,10 @@ function tips() {
     {
       title: 'The dock',
       body: 'Click a dock icon to open or focus an app, click again to minimize it. Right-click to pin, unpin or close its windows.',
+    },
+    {
+      title: 'Bring any site into the Browser',
+      body: 'Type an address or search words in the address bar, pick a bookmark, or open the library to add or import bookmarks. Drop a link, .url shortcut, local .html page or bookmark file on the Browser.',
     },
   ];
 }
@@ -91,12 +95,26 @@ function filter() {
 
   $('#help-body').innerHTML = sections.length
     ? sections.map((section) => `<h3 class="section-label">${escapeHtml(section.title)}</h3>${section.html}`).join('')
-    : '<div class="empty-hint">Nothing matches that search. Try “shortcut”, “window”, “files” or an app name.</div>';
+    : emptyState('search', 'No matches', 'Try “shortcut”, “window”, “files” or an app name.');
   $('#help-count').textContent = `${SHORTCUT_ACTIONS.length} shortcuts · ${APPS.length} apps`;
+  $('#help-clear').hidden = !query;
   paintIcons();
 }
 
-$('#help-search').addEventListener('input', filter);
+const helpSearch = $('#help-search');
+helpSearch.addEventListener('input', filter);
+$('#help-clear').addEventListener('click', () => {
+  helpSearch.value = '';
+  filter();
+  helpSearch.focus();
+});
+helpSearch.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && helpSearch.value) {
+    event.preventDefault();
+    helpSearch.value = '';
+    filter();
+  }
+});
 
 await loadSettings();
 await initTheme();

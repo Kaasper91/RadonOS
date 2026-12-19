@@ -2,6 +2,7 @@ import { icon } from '../../shared/icons.js';
 import * as FS from '../../shared/fs.js';
 import { loadSettings } from '../../shared/settings.js';
 import { initTheme } from '../../shared/theme.js';
+import { parseShortcutFile } from '../../shared/browserLinks.js';
 import {
   showContextMenu, promptDialog, confirmDialog, showModal, toast, paintIcons,
   escapeHtml, formatBytes, formatDate, relativeTime, emptyState, openApp, debounce,
@@ -50,18 +51,23 @@ function iconFor(node) {
   if (kind === 'image') return 'image';
   if (kind === 'audio') return 'music';
   if (kind === 'video') return 'video';
-  if (/\.(md|txt|log|json|js|css|html)$/i.test(node.name)) return 'file-text';
+  if (/\.(md|txt|log|json|js|css|html?|url|webloc|desktop)$/i.test(node.name)) return 'file-text';
   return 'file';
 }
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
 /* ----------------------------------------------------------- navigation */
+function syncSearchClear() {
+  $('#search-clear').hidden = !$('#search').value;
+}
+
 function navigate(id, { push = true } = {}) {
   state.currentId = id;
   state.selection.clear();
   state.query = '';
   $('#search').value = '';
+  syncSearchClear();
   state.searching = false;
   if (push) {
     state.history = state.history.slice(0, state.index + 1);
@@ -128,7 +134,7 @@ async function renderSidebar() {
     const active = state.currentId === id;
     return `
       <button class="sidebar-item${active ? ' active' : ''}" data-target="${id}">
-        <span class="quick-icon" style="background:color-mix(in srgb, var(--accent) 12%, transparent)">${icon(entry.icon, { size: 14 })}</span>
+        <span class="quick-icon">${icon(entry.icon, { size: 14 })}</span>
         <span>${entry.name}</span>
         <span class="count">${count}</span>
       </button>`;
@@ -165,10 +171,33 @@ function renderList() {
   const { nodes } = state;
 
   if (!nodes.length) {
-    host.innerHTML = emptyState(
-      state.searching ? 'search' : 'folder',
-      state.searching ? `Nothing matches “${state.query}” here.` : 'This folder is empty. Drop files here to add them.',
-    );
+    if (state.searching) {
+      host.innerHTML = emptyState(
+        'search',
+        `No matches for “${state.query}”`,
+        'Try another word, or clear the search.',
+        '<button class="ros-btn sm" type="button" data-empty="clear-search">Clear search</button>',
+      );
+    } else if (state.currentId === FS.TRASH_ID) {
+      host.innerHTML = emptyState(
+        'trash',
+        'Trash is empty',
+        'Deleted files stay here until you remove them for good.',
+        '<button class="ros-btn sm ghost" type="button" data-empty="home">Go to Home</button>',
+      );
+    } else {
+      host.innerHTML = emptyState(
+        'folder',
+        'This folder is empty',
+        'Create a folder or upload files to get started.',
+        '<button class="ros-btn sm" type="button" data-empty="new-folder">New folder</button>'
+        + '<button class="ros-btn sm ghost" type="button" data-empty="upload">Upload files</button>',
+      );
+    }
+    host.querySelector('[data-empty="clear-search"]')?.addEventListener('click', clearSearch);
+    host.querySelector('[data-empty="home"]')?.addEventListener('click', () => navigate(FS.ROOT_ID));
+    host.querySelector('[data-empty="new-folder"]')?.addEventListener('click', () => $('#new-folder').click());
+    host.querySelector('[data-empty="upload"]')?.addEventListener('click', () => $('#upload').click());
     return;
   }
 
@@ -216,6 +245,7 @@ function renderToolbar() {
   const toggle = $('#view-toggle');
   toggle.innerHTML = icon(state.view === 'list' ? 'grid' : 'list', { size: 17 });
   toggle.title = state.view === 'list' ? 'Switch to grid view' : 'Switch to list view';
+  toggle.setAttribute('aria-label', toggle.title);
 }
 
 async function renderStatus() {
@@ -256,8 +286,41 @@ function selectedNodes() {
 }
 
 /* -------------------------------------------------------------- actions */
+const BROWSER_FILE = /\.(html?|url|webloc|desktop)$/i;
+
+function isBrowserFile(node) {
+  return node.kind === 'file' && (node.mime === 'text/html' || BROWSER_FILE.test(node.name || ''));
+}
+
+async function browserTargetFor(node) {
+  const lower = node.name.toLowerCase();
+  if (node.mime === 'text/html' || lower.endsWith('.html') || lower.endsWith('.htm')) {
+    return { path: await FS.pathString(node.id) };
+  }
+  if (lower.endsWith('.url') || lower.endsWith('.webloc') || lower.endsWith('.desktop')) {
+    try {
+      const url = parseShortcutFile(node.name, await FS.readText(node.id));
+      return url ? { url } : null;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+async function openInBrowser(node) {
+  const target = await browserTargetFor(node);
+  if (!target) {
+    toast('No website address found in this file', { iconName: 'info' });
+    return;
+  }
+  if (target.path) openApp('browser', { path: target.path });
+  else openApp('browser', { url: target.url });
+}
+
 async function openNode(node) {
   if (node.kind === 'folder') return navigate(node.id);
+  if (isBrowserFile(node)) return openInBrowser(node);
   const kind = FS.kindForMime(node.mime);
   const path = await FS.pathString(node.id);
   if (kind === 'text') return openApp('notepad', { path });
@@ -301,6 +364,13 @@ function showNodeMenu(node, x, y) {
         label: 'Open in Notepad',
         iconName: 'file-text',
         action: async () => openApp('notepad', { path: await FS.pathString(node.id) }),
+      });
+    }
+    if (isBrowserFile(node)) {
+      items.push({
+        label: 'Open in Browser',
+        iconName: 'globe',
+        action: () => openInBrowser(node),
       });
     }
     items.push({ separator: true });
@@ -410,7 +480,7 @@ async function showProperties(node) {
       <dt>Created</dt><dd>${formatDate(node.createdAt, { withTime: true })} (${relativeTime(node.createdAt)})</dd>
       <dt>Modified</dt><dd>${formatDate(node.updatedAt, { withTime: true })}</dd>
       <dt>Parent</dt><dd>${escapeHtml(parent)}</dd>
-      <dt>ID</dt><dd style="font-family:var(--mono);font-size:11px">${escapeHtml(node.id)}</dd>
+      <dt>ID</dt><dd class="prop-id">${escapeHtml(node.id)}</dd>
     </dl>`;
   const action = await showModal({
     title: 'Properties',
@@ -528,20 +598,33 @@ $('#empty-trash').addEventListener('click', async () => {
   toast('Trash emptied', { type: 'success' });
 });
 
-$('#search').addEventListener('input', debounce((event) => {
+function clearSearch() {
+  const input = $('#search');
+  input.value = '';
+  state.query = '';
+  state.searching = false;
+  state.selection.clear();
+  syncSearchClear();
+  void render();
+  input.focus();
+}
+
+$('#search').addEventListener('input', (event) => {
+  syncSearchClear();
+  debouncedSearch(event);
+});
+const debouncedSearch = debounce((event) => {
   state.query = event.target.value.trim();
   state.searching = state.query.length > 0;
   state.selection.clear();
-  if (state.searching) state.history = state.history; // keep trail untouched
   void render();
-}, 220));
+}, 220);
+$('#search-clear').addEventListener('click', clearSearch);
 
 $('#search').addEventListener('keydown', (event) => {
-  if (event.key === 'Escape') {
-    event.target.value = '';
-    state.query = '';
-    state.searching = false;
-    void render();
+  if (event.key === 'Escape' && event.target.value) {
+    event.preventDefault();
+    clearSearch();
   }
 });
 

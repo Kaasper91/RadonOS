@@ -27,12 +27,18 @@ const calls = {
   alarms: [],
   menus: [],
   menusRemoved: 0,
-  windowsCreated: [],
-  windowsUpdated: [],
-  windowsRemoved: [],
   dnrUpdates: [],
+  sessionUpdates: [],
 };
-let dynamicRules = [];
+// A stale profile-wide rule from an older version must disappear on install.
+let dynamicRules = [{
+  id: 4241,
+  priority: 1,
+  action: { type: 'modifyHeaders', responseHeaders: [] },
+  condition: { resourceTypes: ['sub_frame'] },
+}];
+let sessionRules = [];
+let extraTabs = [];
 
 const settle = (ms = 40) => new Promise((resolvePromise) => setTimeout(resolvePromise, ms));
 
@@ -45,7 +51,10 @@ const listeners = {
   command: [],
   message: [],
   storageChanged: [],
-  windowRemoved: [],
+  tabCreated: [],
+  tabUpdated: [],
+  tabRemoved: [],
+  omnibox: [],
 };
 
 const area = {
@@ -87,29 +96,19 @@ globalThis.chrome = {
     query: () => Promise.resolve([
       { id: 1, url: 'chrome://newtab/', title: 'New Tab', active: false, windowId: 1 },
       { id: 2, url: 'https://example.com', title: 'Example', active: true, windowId: 1 },
+      ...extraTabs,
     ]),
     create: (options) => {
       calls.tabsCreated.push(options);
       return Promise.resolve({ id: 99, ...options });
     },
     update: () => Promise.resolve({}),
+    onCreated: { addListener: (fn) => listeners.tabCreated.push(fn) },
+    onUpdated: { addListener: (fn) => listeners.tabUpdated.push(fn) },
+    onRemoved: { addListener: (fn) => listeners.tabRemoved.push(fn) },
   },
   windows: {
-    update: (id, info) => {
-      calls.windowsUpdated.push({ id, ...info });
-      return Promise.resolve({ id, ...info });
-    },
-    create: (options) => {
-      calls.windowsCreated.push(options);
-      return Promise.resolve({ id: 700 + calls.windowsCreated.length, ...options });
-    },
-    get: (id) => Promise.resolve({ id, type: 'popup' }),
-    getAll: () => Promise.resolve([]),
-    remove: (id) => {
-      calls.windowsRemoved.push(id);
-      return Promise.resolve();
-    },
-    onRemoved: { addListener: (fn) => listeners.windowRemoved.push(fn) },
+    update: (id, info) => Promise.resolve({ id, ...info }),
   },
   alarms: {
     create: (name, options) => calls.alarms.push({ name, options }),
@@ -143,11 +142,22 @@ globalThis.chrome = {
   commands: {
     onCommand: { addListener: (fn) => listeners.command.push(fn) },
   },
+  omnibox: {
+    onInputEntered: { addListener: (fn) => listeners.omnibox.push(fn) },
+  },
   declarativeNetRequest: {
     getDynamicRules: () => Promise.resolve(dynamicRules.map((rule) => ({ ...rule }))),
     updateDynamicRules: ({ removeRuleIds = [], addRules = [] }) => {
       calls.dnrUpdates.push({ removeRuleIds, addRules });
       dynamicRules = dynamicRules
+        .filter((rule) => !removeRuleIds.includes(rule.id))
+        .concat(addRules);
+      return Promise.resolve();
+    },
+    getSessionRules: () => Promise.resolve(sessionRules.map((rule) => ({ ...rule }))),
+    updateSessionRules: ({ removeRuleIds = [], addRules = [] }) => {
+      calls.sessionUpdates.push({ removeRuleIds, addRules });
+      sessionRules = sessionRules
         .filter((rule) => !removeRuleIds.includes(rule.id))
         .concat(addRules);
       return Promise.resolve();
@@ -163,8 +173,12 @@ check('background.js imports and registers listeners',
   && listeners.alarm.length === 1
   && listeners.menuClicked.length === 1
   && listeners.message.length === 1
-  && listeners.command.length === 1,
-  'onInstalled, onAlarm, onClicked(menu), onMessage, onCommand');
+  && listeners.command.length === 1
+  && listeners.tabCreated.length === 1
+  && listeners.tabUpdated.length === 1
+  && listeners.tabRemoved.length === 1
+  && listeners.omnibox.length === 1,
+  'onInstalled, onAlarm, onClicked(menu), onMessage, onCommand, tab events, omnibox');
 
 // --- install flow
 await listeners.installed[0]({ reason: 'install' });
@@ -173,25 +187,43 @@ check('install writes default settings', !!store.settings && store.settings.vers
   `theme=${store.settings?.theme} wallpaper=${store.settings?.wallpaper?.value}`);
 check('install creates the badge alarm', calls.alarms.some((entry) => entry.name === 'radonos-badge-tick'
   && entry.options.periodInMinutes === 1));
-check('install registers four context menus', calls.menus.length === 4,
+check('install registers six context menus', calls.menus.length === 6
+  && ['radonos-open-link', 'radonos-save-link', 'radonos-save-page', 'radonos-open-page', 'radonos-open-selection', 'radonos-open']
+    .every((id) => calls.menus.some((menu) => menu.id === id)),
   calls.menus.map((menu) => menu.id).join(', '));
 check('install opens the desktop exactly once', calls.tabsCreated.length === 1
   && calls.tabsCreated[0].url.includes('/newtab/index.html'), calls.tabsCreated[0]?.url);
 
-// --- frame-blocking headers
-const stripped = dynamicRules.find((rule) => rule.id === 4241);
-const removed = (stripped?.action?.responseHeaders || []).filter((header) => header.operation === 'remove');
-check('install strips the headers that forbid framing',
-  stripped?.action?.type === 'modifyHeaders'
-  && ['x-frame-options', 'content-security-policy'].every((name) => removed.some((header) => header.header.toLowerCase() === name))
-  && stripped.condition?.resourceTypes?.includes('sub_frame'),
-  removed.map((header) => header.header).join(', '));
-check('the rule only touches the hosts the browser knows block framing',
-  stripped?.condition?.requestDomains?.includes('open.spotify.com')
-  && stripped.condition.requestDomains.includes('github.com')
-  && new Set(stripped.condition.requestDomains).size === stripped.condition.requestDomains.length
-  && !stripped.condition.resourceTypes.includes('main_frame'),
-  `${stripped?.condition?.requestDomains?.length} domains`);
+// --- frame-blocking headers (session rule scoped to RadonOS tabs)
+check('install removes the old profile-wide frame rule',
+  calls.dnrUpdates.length === 1 && calls.dnrUpdates[0].removeRuleIds.includes(4241)
+  && dynamicRules.length === 0,
+  JSON.stringify(calls.dnrUpdates[0]?.removeRuleIds));
+
+const radonTab = {
+  id: 7,
+  url: 'chrome-extension://radonos-test-extension/newtab/index.html?app=browser',
+  title: 'RadonOS',
+  active: false,
+  windowId: 1,
+};
+extraTabs = [radonTab];
+listeners.tabUpdated[0](7, { url: radonTab.url }, radonTab);
+await settle();
+let frameRule = sessionRules.find((rule) => rule.id === 4241);
+const removedHeaders = (frameRule?.action?.responseHeaders || []).filter((header) => header.operation === 'remove');
+check('RadonOS tabs get a rule that strips the headers that forbid framing',
+  frameRule?.action?.type === 'modifyHeaders'
+  && ['x-frame-options', 'frame-options', 'content-security-policy']
+    .every((name) => removedHeaders.some((header) => header.header.toLowerCase() === name))
+  && frameRule.condition?.resourceTypes?.includes('sub_frame'),
+  removedHeaders.map((header) => header.header).join(', '));
+check('the frame rule only touches subframes in RadonOS tabs, not ordinary tabs or host lists',
+  frameRule?.condition?.tabIds?.length === 1 && frameRule.condition.tabIds[0] === 7
+  && !frameRule.condition.requestDomains
+  && frameRule.condition.resourceTypes.length === 1
+  && !frameRule.condition.resourceTypes.includes('main_frame'),
+  `tabIds=${JSON.stringify(frameRule?.condition?.tabIds)}`);
 
 // --- badge clock
 store.settings = { ...store.settings, badgeClock: true, clock24: true };
@@ -225,9 +257,50 @@ check('context menu saves a bookmark', store.settings.bookmarks.length === befor
 check('bookmarking raises a notification', calls.notifications.length === 1
   && calls.notifications[0].title.includes('Saved'), calls.notifications[0]?.message);
 
+calls.tabsCreated.length = 0;
+await listeners.menuClicked[0]({ menuItemId: 'radonos-open-page', pageUrl: 'https://news.example/story?a=1' });
+await settle();
+check('context menu opens the current page in the RadonOS browser',
+  calls.tabsCreated[0]?.url.includes('app=browser')
+  && calls.tabsCreated[0]?.url.includes(encodeURIComponent('https://news.example/story?a=1')),
+  calls.tabsCreated[0]?.url?.slice(0, 120));
+
+calls.tabsCreated.length = 0;
+await listeners.menuClicked[0]({ menuItemId: 'radonos-open-selection', selectionText: 'example.com/docs' });
+await settle();
+check('context menu opens a selected address in the RadonOS browser',
+  calls.tabsCreated[0]?.url.includes('app=browser')
+  && calls.tabsCreated[0]?.url.includes(encodeURIComponent('https://example.com/docs')),
+  calls.tabsCreated[0]?.url?.slice(0, 120));
+
+calls.tabsCreated.length = 0;
+await listeners.menuClicked[0]({ menuItemId: 'radonos-open-selection', selectionText: 'radon os browser' });
+await settle();
+check('context menu searches selected text in the RadonOS browser',
+  calls.tabsCreated[0]?.url.includes('app=browser')
+  && calls.tabsCreated[0]?.url.includes('duckduckgo.com'),
+  calls.tabsCreated[0]?.url?.slice(0, 120));
+
+// --- omnibox keyword
+calls.tabsCreated.length = 0;
+await listeners.omnibox[0]('wikipedia.org');
+await settle();
+check('omnibox keyword opens an address in the RadonOS browser',
+  calls.tabsCreated[0]?.url.includes('app=browser')
+  && calls.tabsCreated[0]?.url.includes(encodeURIComponent('https://wikipedia.org')),
+  calls.tabsCreated[0]?.url?.slice(0, 120));
+
+calls.tabsCreated.length = 0;
+await listeners.omnibox[0]('radon os shortcuts');
+await settle();
+check('omnibox keyword searches plain text in the RadonOS browser',
+  calls.tabsCreated[0]?.url.includes('app=browser')
+  && calls.tabsCreated[0]?.url.includes('duckduckgo.com'),
+  calls.tabsCreated[0]?.url?.slice(0, 120));
+
 // --- message bridge
-const sendMessage = (message) => new Promise((resolvePromise) => {
-  const handled = listeners.message[0](message, {}, resolvePromise);
+const sendMessage = (message, sender = {}) => new Promise((resolvePromise) => {
+  const handled = listeners.message[0](message, sender, resolvePromise);
   if (handled !== true) resolvePromise(undefined);
 });
 
@@ -239,13 +312,38 @@ check('GET_TABS returns non-extension tabs only', tabsResponse?.ok === true
 const openResponse = await sendMessage({ type: 'OPEN_APP', app: 'notepad', params: { path: '/Documents/x.txt' } });
 check('OPEN_APP resolves with ok', openResponse?.ok === true);
 
-const beforeRuleWrites = calls.dnrUpdates.length;
-const unlockResponse = await sendMessage({ type: 'FRAME_UNLOCK' });
-check('FRAME_UNLOCK confirms the rule without rewriting it',
-  unlockResponse?.ok === true
-  && dynamicRules.filter((rule) => rule.id === 4241).length === 1
-  && calls.dnrUpdates.length === beforeRuleWrites,
-  JSON.stringify(unlockResponse));
+const beforeSessionWrites = calls.sessionUpdates.length;
+const keptUnlock = await sendMessage({ type: 'FRAME_UNLOCK' }, { tab: { id: 7 } });
+check('FRAME_UNLOCK keeps the session rule when the tab is already covered',
+  keptUnlock?.ok === true && keptUnlock.kept === true
+  && sessionRules.filter((rule) => rule.id === 4241).length === 1
+  && calls.sessionUpdates.length === beforeSessionWrites,
+  JSON.stringify(keptUnlock));
+
+const addedUnlock = await sendMessage({ type: 'FRAME_UNLOCK' }, { tab: { id: 9 } });
+frameRule = sessionRules.find((rule) => rule.id === 4241);
+check('FRAME_UNLOCK adds a new RadonOS tab to the session rule',
+  addedUnlock?.ok === true && !addedUnlock.kept
+  && JSON.stringify([...frameRule.condition.tabIds].sort((a, b) => a - b)) === '[7,9]'
+  && frameRule.condition.resourceTypes.join() === 'sub_frame',
+  JSON.stringify(frameRule?.condition?.tabIds));
+
+// Simulate a worker restart: stale id 9 is in the rule, no local cache knows
+// tab 9, and a close event for another tab wakes the worker. The rule must be
+// rebuilt from the live tabs so ordinary tabs can never inherit a stale id.
+listeners.tabRemoved[0](123);
+await settle();
+frameRule = sessionRules.find((rule) => rule.id === 4241);
+check('tab close events reconcile the rule to the open RadonOS tabs',
+  JSON.stringify(frameRule?.condition?.tabIds) === '[7]',
+  JSON.stringify(frameRule?.condition?.tabIds));
+
+extraTabs = [];
+listeners.tabRemoved[0](7);
+await settle();
+check('the frame rule is removed once no RadonOS tab is open',
+  !sessionRules.some((rule) => rule.id === 4241),
+  JSON.stringify(calls.sessionUpdates.at(-1)));
 
 calls.notifications.length = 0;
 const notifyResponse = await sendMessage({ type: 'NOTIFY', title: 'Hi', body: 'There' });
@@ -258,43 +356,6 @@ check('SAVE_BOOKMARK stores the entry', saveResponse?.ok === true
 
 const duplicate = await sendMessage({ type: 'SAVE_BOOKMARK', url: 'https://saved.example', title: 'dup' });
 check('SAVE_BOOKMARK is idempotent', duplicate?.duplicate === true);
-
-// --- linked page windows (frame-blocked sites)
-calls.windowsCreated.length = 0;
-const linkedOpen = await sendMessage({
-  type: 'LINKED_WINDOW_OPEN',
-  key: 'browser-1',
-  url: 'https://github.com/',
-  width: 1060,
-  height: 700,
-  left: 120,
-  top: 80,
-});
-check('LINKED_WINDOW_OPEN creates a popup at the RadonOS window bounds',
-  linkedOpen?.ok === true && calls.windowsCreated.length === 1
-  && calls.windowsCreated[0].type === 'popup'
-  && calls.windowsCreated[0].width === 1060 && calls.windowsCreated[0].height === 700
-  && calls.windowsCreated[0].left === 120 && calls.windowsCreated[0].url === 'https://github.com/',
-  JSON.stringify(calls.windowsCreated[0]));
-
-calls.windowsUpdated.length = 0;
-const linkedResize = await sendMessage({
-  type: 'LINKED_WINDOW_UPDATE',
-  key: 'browser-1',
-  url: 'https://github.com/',
-  width: 800,
-  height: 640,
-  left: 0,
-  top: 0,
-});
-check('LINKED_WINDOW_UPDATE resizes the linked popup to follow the window',
-  linkedResize?.ok === true && calls.windowsUpdated[0]?.width === 800
-  && calls.windowsUpdated[0]?.height === 640,
-  JSON.stringify(calls.windowsUpdated[0]));
-
-const linkedClose = await sendMessage({ type: 'LINKED_WINDOW_CLOSE', key: 'browser-1' });
-check('LINKED_WINDOW_CLOSE removes the linked popup',
-  linkedClose?.ok === true && calls.windowsRemoved.length === 1, String(calls.windowsRemoved[0]));
 
 const unknown = await sendMessage({ type: 'NOPE' });
 check('unknown messages are ignored', unknown === undefined);

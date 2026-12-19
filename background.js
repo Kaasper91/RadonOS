@@ -8,7 +8,8 @@
  *  - a tiny message bridge for the new tab page
  */
 import { DEFAULT_SETTINGS } from './shared/settings.js';
-import { ensureFrameRules } from './shared/framePolicy.js';
+import { clearLegacyFrameRule, isRadonPageUrl, syncFrameRules } from './shared/framePolicy.js';
+import { MAX_BOOKMARKS, normalizeAddress, urlKey } from './shared/browserLinks.js';
 
 const NEWTAB_PATH = 'newtab/index.html';
 const BADGE_ALARM = 'radonos-badge-tick';
@@ -54,18 +55,57 @@ async function updateBadge() {
   await chrome.action.setBadgeBackgroundColor({ color: '#5b9dff' });
 }
 
+/* ----------------------------------------------- frame header stripping */
+let frameSyncChain = Promise.resolve();
+
+async function radonTabsForRules(extraTabId = null) {
+  let tabs = [];
+  try {
+    tabs = await chrome.tabs.query({});
+  } catch {
+    /* tabs unavailable: fall back to the sender below */
+  }
+  const ids = (tabs || [])
+    .filter((tab) => isRadonPageUrl(tab?.url))
+    .map((tab) => tab.id);
+  if (Number.isInteger(extraTabId) && extraTabId >= 0) ids.push(extraTabId);
+  return [...new Set(ids.filter((id) => Number.isInteger(id) && id >= 0))];
+}
+
+/**
+ * Keep session rule 4241 pointed at the tabs that show RadonOS. Serialized so
+ * quick tab switches cannot leave a stale tab id behind.
+ */
+function syncFrameRulesForOpenTabs(extraTabId = null) {
+  const run = async () => {
+    const ids = await radonTabsForRules(extraTabId);
+    return syncFrameRules({ tabIds: ids });
+  };
+  frameSyncChain = frameSyncChain.then(run, run);
+  return frameSyncChain;
+}
+
+chrome.tabs.onCreated?.addListener?.(() => { void syncFrameRulesForOpenTabs(); });
+chrome.tabs.onUpdated?.addListener?.((_tabId, changeInfo) => {
+  if (changeInfo?.url) void syncFrameRulesForOpenTabs();
+});
+chrome.tabs.onRemoved?.addListener?.(() => { void syncFrameRulesForOpenTabs(); });
+// Reconcile as soon as the worker wakes so tab ids left over from before a
+// worker restart are pruned even when no startup/install event fires.
+void syncFrameRulesForOpenTabs();
+
 async function saveBookmark(url, title) {
   if (!url) return { ok: false };
   const settings = await getSettings();
   const bookmarks = Array.isArray(settings.bookmarks) ? settings.bookmarks : [];
-  if (bookmarks.some((b) => b.url === url)) return { ok: true, duplicate: true };
+  if (bookmarks.some((b) => urlKey(b.url) === urlKey(url))) return { ok: true, duplicate: true };
   bookmarks.unshift({
     id: crypto.randomUUID(),
     title: (title || url).slice(0, 80),
     url,
   });
   await chrome.storage.local.set({
-    settings: { ...settings, bookmarks: bookmarks.slice(0, 40) },
+    settings: { ...settings, bookmarks: bookmarks.slice(0, MAX_BOOKMARKS) },
   });
   return { ok: true };
 }
@@ -95,6 +135,16 @@ chrome.runtime.onInstalled.addListener(async (details) => {
       contexts: ['page'],
     });
     chrome.contextMenus.create({
+      id: 'radonos-open-page',
+      title: 'Open this page in RadonOS Browser',
+      contexts: ['page'],
+    });
+    chrome.contextMenus.create({
+      id: 'radonos-open-selection',
+      title: 'Open “%s” in RadonOS Browser',
+      contexts: ['selection'],
+    });
+    chrome.contextMenus.create({
       id: 'radonos-open',
       title: 'Open RadonOS',
       contexts: ['page', 'action'],
@@ -102,18 +152,20 @@ chrome.runtime.onInstalled.addListener(async (details) => {
   });
 
   chrome.alarms.create(BADGE_ALARM, { periodInMinutes: 1 });
-  // Dynamic rules survive a worker restart but not a reinstall, and an update
-  // is the moment a new browser might refuse them, so refresh them here.
-  await ensureFrameRules();
+  // Earlier versions installed a profile-wide dynamic rule; replace it with the
+  // session rule that only touches RadonOS tabs.
+  await clearLegacyFrameRule();
   if (details.reason === 'install') {
     await openDesktop();
   }
+  await syncFrameRulesForOpenTabs();
   await updateBadge();
 });
 
 chrome.runtime.onStartup.addListener(() => {
   chrome.alarms.create(BADGE_ALARM, { periodInMinutes: 1 });
-  void ensureFrameRules();
+  void clearLegacyFrameRule();
+  void syncFrameRulesForOpenTabs();
   void updateBadge();
 });
 
@@ -127,6 +179,12 @@ chrome.action.onClicked.addListener(() => {
 
 chrome.commands.onCommand.addListener((command) => {
   if (command === 'open-radonos') void openDesktop();
+});
+
+// Type `radon` in the address bar, then a site address or search terms.
+chrome.omnibox?.onInputEntered?.addListener?.((text) => {
+  const target = normalizeAddress(String(text || '').trim());
+  if (target) void openDesktop({ app: 'browser', url: target });
 });
 
 chrome.contextMenus.onClicked.addListener(async (info) => {
@@ -153,99 +211,19 @@ chrome.contextMenus.onClicked.addListener(async (info) => {
       silent: true,
     });
   }
+  if (info.menuItemId === 'radonos-open-page' && info.pageUrl) {
+    await openDesktop({ app: 'browser', url: info.pageUrl });
+  }
+  if (info.menuItemId === 'radonos-open-selection' && info.selectionText) {
+    const target = normalizeAddress(info.selectionText);
+    if (target) await openDesktop({ app: 'browser', url: target });
+  }
   if (info.menuItemId === 'radonos-open') {
     await openDesktop();
   }
 });
 
-/* ------------------------------------------------------ linked page windows */
-/**
- * Pages RadonOS is not allowed to frame (X-Frame-Options / CSP frame-ancestors)
- * run in a popup window that is linked to the RadonOS window they came from:
- * the new tab page keeps it at the same size and place, and closes it with the
- * window.
- *
- * `linkedWindows` maps the renderer's key (one per RadonOS window) to the chrome
- * window id. It only lives as long as this worker; if Chrome stops the worker
- * the next request relocates the popup by URL instead of opening a second one.
- */
-const linkedWindows = new Map();
-
-function linkBounds(message) {
-  return {
-    width: Math.max(320, Math.round(Number(message.width) || 900)),
-    height: Math.max(240, Math.round(Number(message.height) || 640)),
-    left: Math.round(Number(message.left) || 0),
-    top: Math.round(Number(message.top) || 0),
-  };
-}
-
-async function findLinkedWindow(url) {
-  if (!chrome.windows?.getAll || !url) return null;
-  const windows = await chrome.windows.getAll({ populate: true });
-  return windows.find((win) => win.type === 'popup'
-    && (win.tabs || []).some((tab) => tab.url === url)) || null;
-}
-
-async function openLinkedWindow(message) {
-  const key = String(message.key || message.url || 'radonos');
-  const url = String(message.url || 'about:blank');
-  const bounds = linkBounds(message);
-
-  let existing = null;
-  const known = linkedWindows.get(key);
-  if (known != null && chrome.windows.get) existing = await chrome.windows.get(known).catch(() => null);
-  if (!existing) existing = await findLinkedWindow(url);
-
-  if (existing?.id != null) {
-    linkedWindows.set(key, existing.id);
-    await chrome.windows.update(existing.id, { ...bounds, focused: true });
-    const [tab] = await chrome.tabs.query({ windowId: existing.id });
-    if (tab && tab.url !== url) await chrome.tabs.update(tab.id, { url });
-    return { ok: true, windowId: existing.id, reused: true };
-  }
-
-  const created = await chrome.windows.create({ url, type: 'popup', ...bounds, focused: true });
-  linkedWindows.set(key, created.id);
-  return { ok: true, windowId: created.id, reused: false };
-}
-
-async function updateLinkedWindow(message) {
-  const key = String(message.key || message.url || 'radonos');
-  let id = linkedWindows.get(key);
-  if (id == null) {
-    const found = await findLinkedWindow(message.url);
-    if (!found) return { ok: false, missing: true };
-    id = found.id;
-    linkedWindows.set(key, id);
-  }
-  await chrome.windows.update(id, {
-    ...linkBounds(message),
-    ...(message.focused ? { focused: true } : {}),
-  });
-  return { ok: true, windowId: id };
-}
-
-async function closeLinkedWindow(message) {
-  const key = String(message.key || message.url || 'radonos');
-  let id = linkedWindows.get(key);
-  if (id == null) id = (await findLinkedWindow(message.url))?.id;
-  linkedWindows.delete(key);
-  if (id == null) return { ok: true, missing: true };
-  await chrome.windows.remove(id).catch(() => {});
-  return { ok: true };
-}
-
-chrome.windows?.onRemoved?.addListener?.((windowId) => {
-  for (const [key, id] of linkedWindows) {
-    if (id !== windowId) continue;
-    linkedWindows.delete(key);
-    // The RadonOS window that owns this popup can update its panel immediately.
-    chrome.runtime.sendMessage({ type: 'LINKED_WINDOW_REMOVED', key }).catch(() => {});
-  }
-});
-
-chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   const { type } = message || {};
 
   if (type === 'OPEN_APP') {
@@ -294,32 +272,12 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   }
 
   if (type === 'FRAME_UNLOCK') {
-    // The browser asks once per desktop load whether it can draw frame-blocked
-    // pages itself; `ok: false` sends them to a linked window instead.
-    ensureFrameRules()
+    // The Browser asks before it loads a frame: make sure this tab is covered
+    // by the session rule. `ok: false` means headers cannot be stripped here
+    // (unsupported browser); the Browser then shows its in-page notice.
+    syncFrameRulesForOpenTabs(sender?.tab?.id ?? null)
       .then((res) => sendResponse(res))
       .catch((err) => sendResponse({ ok: false, reason: String(err) }));
-    return true;
-  }
-
-  if (type === 'LINKED_WINDOW_OPEN') {
-    openLinkedWindow(message)
-      .then((res) => sendResponse(res))
-      .catch((err) => sendResponse({ ok: false, error: String(err) }));
-    return true;
-  }
-
-  if (type === 'LINKED_WINDOW_UPDATE') {
-    updateLinkedWindow(message)
-      .then((res) => sendResponse(res))
-      .catch((err) => sendResponse({ ok: false, error: String(err) }));
-    return true;
-  }
-
-  if (type === 'LINKED_WINDOW_CLOSE') {
-    closeLinkedWindow(message)
-      .then((res) => sendResponse(res))
-      .catch((err) => sendResponse({ ok: false, error: String(err) }));
     return true;
   }
 

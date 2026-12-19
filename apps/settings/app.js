@@ -10,7 +10,7 @@ import {
 import { idb } from '../../shared/idb.js';
 import * as FS from '../../shared/fs.js';
 import {
-  confirmDialog, toast, paintIcons, escapeHtml, formatBytes, formatDate, openApp,
+  confirmDialog, toast, paintIcons, escapeHtml, formatBytes, formatDate, openApp, emptyState,
 } from '../../shared/ui.js';
 
 const $ = (selector) => document.querySelector(selector);
@@ -23,7 +23,6 @@ const CATEGORIES = [
     title: 'Appearance',
     sub: 'Theme, colour, wallpaper and lock screen',
     icon: 'palette',
-    blurb: 'Make RadonOS look like yours. Theme, accent, palette, glass, wallpaper and the lock screen are shared by every window and menu.',
     items: [
       {
         id: 'theme',
@@ -85,7 +84,6 @@ const CATEGORIES = [
     title: 'Desktop',
     sub: 'Widgets, icons, dock and behaviour',
     icon: 'monitor',
-    blurb: 'Tune the desktop itself: which widgets sit on the right edge, how icons behave, where the dock lives and how much motion you want.',
     items: [
       {
         id: 'widgets',
@@ -126,7 +124,6 @@ const CATEGORIES = [
     title: 'Keyboard',
     sub: 'Rebind every shortcut',
     icon: 'terminal',
-    blurb: 'Every RadonOS shortcut in one list. Defaults share one Alt+Shift chord with a letter that fits the action — Alt+Shift+F for Files, Alt+Shift+W for the Browser, Alt+Shift+X to close a window. Chords owned by the browser or the operating system are refused, so whatever you bind here actually arrives.',
     items: [
       {
         id: 'shortcuts',
@@ -147,7 +144,6 @@ const CATEGORIES = [
     title: 'System',
     sub: 'User, clock, sound and session',
     icon: 'sliders',
-    blurb: 'Local identity and how RadonOS feels while you use it: your display name, clock format, system sounds and session controls.',
     items: [
       {
         id: 'user',
@@ -188,7 +184,6 @@ const CATEGORIES = [
     title: 'Storage',
     sub: 'Disk usage, backup and cleanup',
     icon: 'database',
-    blurb: 'Everything RadonOS keeps lives in this browser profile. Inspect the virtual disk, export a backup or start over.',
     items: [
       {
         id: 'disk',
@@ -221,7 +216,6 @@ const CATEGORIES = [
     title: 'About',
     sub: `RadonOS ${OS_VERSION} “${OS_CODENAME}”`,
     icon: 'info',
-    blurb: 'Version, runtime details and every keyboard shortcut. RadonOS is offline-first: no account, no telemetry and no remote assets.',
     items: [
       {
         id: 'overview',
@@ -304,7 +298,6 @@ function wireToggles(root) {
 /* ------------------------------------------------------------ appearance */
 function renderThemeMode(root) {
   const settings = getSettings();
-  const mode = document.documentElement.dataset.theme || 'dark';
 
   root.innerHTML = group({
     title: 'Theme mode',
@@ -313,20 +306,15 @@ function renderThemeMode(root) {
     body: `
       <div class="theme-grid">
         ${[
-          { id: 'dark', name: 'Dark', note: 'Default low-light palette' },
-          { id: 'light', name: 'Light', note: 'Bright, high-contrast' },
-          { id: 'auto', name: 'Auto', note: 'Follow the operating system' },
+          { id: 'dark', name: 'Dark' },
+          { id: 'light', name: 'Light' },
+          { id: 'auto', name: 'Auto' },
         ].map((option) => `
-          <button class="theme-card${settings.theme === option.id ? ' active' : ''}" data-theme-mode="${option.id}">
+          <button type="button" class="theme-card${settings.theme === option.id ? ' active' : ''}" data-theme-mode="${option.id}" aria-pressed="${settings.theme === option.id}">
             <div class="theme-preview ${option.id}"><i></i><i></i><i></i></div>
-            <div>
-              <div class="theme-name">${option.name}</div>
-              <div class="theme-note">${option.note}</div>
-            </div>
+            <div class="theme-name">${option.name}</div>
           </button>`).join('')}
-      </div>
-      <div class="setting-hint">Currently rendering the <b>${mode}</b> palette${
-  settings.theme === 'auto' ? ' (auto-selected)' : ''}.</div>`,
+      </div>`,
   });
 
   root.querySelectorAll('[data-theme-mode]').forEach((button) => {
@@ -349,9 +337,9 @@ function renderAccentColour(root) {
     body: `
       <div class="swatches">
         ${ACCENTS.map((accent) => `
-          <button class="swatch${settings.accent.toLowerCase() === accent.value.toLowerCase() ? ' active' : ''}"
-            data-accent="${accent.value}" title="${accent.name}" style="background:${accent.value}"></button>`).join('')}
-        <input class="color-input" type="color" id="accent-custom" value="${settings.accent}" title="Custom accent">
+          <button type="button" class="swatch${settings.accent.toLowerCase() === accent.value.toLowerCase() ? ' active' : ''}"
+            data-accent="${accent.value}" title="${accent.name}" aria-label="${accent.name}" aria-pressed="${settings.accent.toLowerCase() === accent.value.toLowerCase()}" style="background:${accent.value}"></button>`).join('')}
+        <input class="color-input" type="color" id="accent-custom" value="${settings.accent}" title="Custom accent" aria-label="Custom accent colour">
         <button class="ros-btn sm ghost" id="accent-reset">Reset to default</button>
       </div>`,
   });
@@ -387,18 +375,17 @@ function renderColourPalette(root) {
     body: `
       <div class="swatches">
         ${PALETTES.map((item) => `
-          <button class="swatch${paletteId === item.id ? ' active' : ''}"
-            data-palette="${item.id}" title="${item.name} — ${item.note}"
+          <button type="button" class="swatch${paletteId === item.id ? ' active' : ''}"
+            data-palette="${item.id}" title="${item.name} — ${item.note}" aria-label="${item.name}" aria-pressed="${paletteId === item.id}"
             style="background:linear-gradient(135deg, ${item.swatch} 0 58%, ${item.swatchLight} 58% 100%)"></button>`).join('')}
-      </div>
-      <div class="setting-hint">Active: <b>${palette.name}</b> — ${palette.note}. Every open window repaints immediately.</div>`,
+      </div>`,
   });
 
   root.querySelectorAll('[data-palette]').forEach((button) => {
     button.addEventListener('click', async () => {
       await updateSettings({ palette: button.dataset.palette });
       render();
-      toast(`Palette: ${button.dataset.palette}`, { type: 'success', iconName: 'palette', timeout: 1600 });
+      toast(`Palette: ${PALETTES.find((item) => item.id === button.dataset.palette)?.name || button.dataset.palette}`, { type: 'success', iconName: 'palette', timeout: 1600 });
     });
   });
 
@@ -1004,8 +991,7 @@ async function renderVirtualDisk(root) {
           <span class="stat-sub">chrome.storage.local</span>
         </div>
       </div>
-      <p class="setting-hint" style="margin-top:10px">RadonOS only writes to this profile's own origin.
-      Clearing browsing data removes everything; use the backup options first.</p>`,
+      <p class="setting-hint storage-note">Stored in this browser profile only.</p>`,
   });
 
   paintIcons(root);
@@ -1188,32 +1174,21 @@ async function renderAboutOverview(root) {
   root.innerHTML = [
     group({
       title: `RadonOS ${OS_VERSION} “${OS_CODENAME}”`,
-      sub: 'An operating-system style workspace for your browser new tab',
+      sub: 'Version and runtime details',
       iconName: 'info',
-      right: '<button class="ros-btn sm ghost" id="about-modal">Open About dialog</button>',
+      right: '<button class="ros-btn sm ghost" id="about-modal" type="button">Open About dialog</button>',
       body: `
-        <div style="display:flex;gap:14px;align-items:center;padding:6px 0 10px">
-          ${radonMark(58)}
-          <p class="setting-hint" style="flex:1">
-            RadonOS turns the new tab page into a desktop: floating app windows, a virtual file
-            system in IndexedDB, widgets, a terminal and a mini browser. It is a single Manifest V3
-            extension with no remote assets, no accounts and no telemetry.
-          </p>
-        </div>
-        <div class="feature-list">
-          ${[
-            ['Window manager', 'drag, resize, snap, minimize, maximize, session restore'],
-            ['Virtual file system', 'folders, trash, uploads, downloads and cross-app file hand-off'],
-            ['Widgets', 'live weather, sticky notes, bookmarks and a performance monitor'],
-            ['Terminal', 'twenty commands over the real file system, with tab completion'],
-            ['Battery & volume', 'Battery API status plus Web Audio volume for OS sounds'],
-          ].map(([title, text]) => `
-            <div class="feature">${icon('check-circle', { size: 15 })}<span><b>${title}</b> — ${text}</span></div>`).join('')}
+        <div class="about-row">
+          ${radonMark(48)}
+          <div class="about-copy">
+            <div class="about-copy-name">RadonOS ${OS_VERSION} “${OS_CODENAME}”</div>
+            <div class="setting-hint">${globalThis.chrome?.runtime?.id ? 'Chromium extension (MV3)' : 'Dev server preview'} · local-first · no account</div>
+          </div>
         </div>`,
     }),
     group({
       title: 'Live runtime',
-      sub: 'Measured inside this RadonOS window',
+      sub: 'Measured in this window',
       iconName: 'cpu',
       body: `
         <dl class="kv-table">
@@ -1262,11 +1237,8 @@ function renderKeyboardShortcuts(root) {
   const chipLabel = (action) => comboLabel(action.id);
 
   root.innerHTML = `
-    <div class="setting-hint" style="margin:2px 2px 12px">
-      Click a binding and press the combination you want. Use <kbd>Backspace</kbd> to unbind and <kbd>Esc</kbd> to cancel.<br>
-      Defaults share one <kbd>Alt</kbd>+<kbd>Shift</kbd> chord with a letter that fits the action (F Files, W Browser, X close, …).
-      Ctrl, Alt on its own, the function keys and the Windows key belong to the browser or the system and are refused here.<br>
-      On a Mac, <kbd>Alt</kbd> is <kbd>Option</kbd>; while a text field has focus the shortcuts wait.
+    <div class="setting-hint keyboard-intro">
+      Click a binding, then press the keys you want. <kbd>Backspace</kbd> unbinds, <kbd>Esc</kbd> cancels.
     </div>
     ${SHORTCUT_GROUPS.map((groupMeta) => group({
     title: groupMeta.label,
@@ -1277,11 +1249,11 @@ function renderKeyboardShortcuts(root) {
       hint: keys[action.id] ? '' : 'No shortcut bound',
       control: `
           <button class="ros-btn sm key-chip" data-key-action="${action.id}">${escapeHtml(chipLabel(action))}</button>
-          <button class="ros-btn sm icon ghost" data-key-reset="${action.id}" data-icon="rotate-ccw" data-size="13" title="Reset to default"></button>`,
+          <button class="ros-btn sm icon ghost" data-key-reset="${action.id}" data-icon="rotate-ccw" data-size="13" title="Reset to default" aria-label="Reset ${escapeHtml(action.label)} to default"></button>`,
     })).join(''),
   })).join('')}
-    <div style="display:flex;justify-content:flex-end;margin-top:12px">
-      <button class="ros-btn sm" id="keys-reset-all">Reset every shortcut</button>
+    <div class="settings-actions">
+      <button class="ros-btn sm" id="keys-reset-all" type="button">Reset every shortcut</button>
     </div>`;
 
   paintIcons(root);
@@ -1374,17 +1346,12 @@ function renderNav() {
 
 function renderCategory(root, category) {
   root.innerHTML = `
-    <div class="overview-intro">
-      <span class="overview-badge">${icon(category.icon, { size: 20 })}</span>
-      <p class="overview-blurb">${escapeHtml(category.blurb)}</p>
-    </div>
     <div class="settings-list" aria-label="${escapeHtml(category.title)} settings">
       ${category.items.map((item) => `
         <button class="settings-tile" data-item="${item.id}">
           <span class="settings-tile-icon">${icon(item.icon, { size: 18 })}</span>
           <span class="settings-tile-text">
             <span class="settings-tile-title">${escapeHtml(item.title)}</span>
-            <span class="settings-tile-sub">${escapeHtml(item.sub)}</span>
           </span>
           <span class="settings-tile-value">${escapeHtml(item.summary ? item.summary(getSettings()) : '')}</span>
           ${icon('chevron-right', { size: 15, className: 'settings-tile-chevron' })}
@@ -1437,7 +1404,18 @@ async function render() {
     return;
   }
   pane.innerHTML = '<div class="ros-empty"><span class="ros-spinner"></span></div>';
-  await item.render(pane);
+  try {
+    await item.render(pane);
+  } catch (err) {
+    console.error('[RadonOS] Settings section failed to render', err);
+    pane.innerHTML = emptyState(
+      'alert',
+      'Could not open this section',
+      'Something went wrong while loading it.',
+      '<button class="ros-btn sm" type="button" data-settings-retry>Try again</button>',
+    );
+    pane.querySelector('[data-settings-retry]')?.addEventListener('click', () => void render());
+  }
 }
 
 $('#open-about').addEventListener('click', () => go('about'));

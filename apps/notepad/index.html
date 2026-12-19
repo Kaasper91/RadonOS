@@ -14,20 +14,29 @@
     <button class="ros-btn sm" id="new" title="New document"><span data-icon="file-plus" data-size="15"></span> New</button>
     <button class="ros-btn sm" id="open" title="Open a file from RadonOS"><span data-icon="folder" data-size="15"></span> Open</button>
     <button class="ros-btn sm primary" id="save" title="Save"><span data-icon="save" data-size="15"></span> Save</button>
-    <button class="ros-btn sm icon" id="save-as" data-icon="copy" data-size="15" title="Save as copy"></button>
+    <button class="ros-btn sm icon" id="save-as" data-icon="copy" data-size="15" title="Save as copy" aria-label="Save as copy"></button>
     <div class="tb-sep"></div>
-    <button class="ros-btn sm icon ghost" id="download" data-icon="download" data-size="16" title="Download to your computer"></button>
-    <button class="ros-btn sm icon ghost" id="reveal" data-icon="folder" data-size="16" title="Show in Files"></button>
+    <button class="ros-btn sm icon ghost" id="download" data-icon="download" data-size="16" title="Download to your computer" aria-label="Download to your computer"></button>
+    <button class="ros-btn sm icon ghost" id="reveal" data-icon="folder" data-size="16" title="Show in Files" aria-label="Show in Files"></button>
     <div class="tb-sep"></div>
-    <button class="ros-btn sm icon ghost active" id="wrap" data-icon="list" data-size="16" title="Toggle word wrap"></button>
-    <button class="ros-btn sm icon ghost" id="font" data-icon="edit" data-size="16" title="Toggle monospace / sans font"></button>
+    <button class="ros-btn sm icon ghost active" id="wrap" data-icon="list" data-size="16" title="Toggle word wrap" aria-label="Toggle word wrap" aria-pressed="true"></button>
+    <button class="ros-btn sm icon ghost" id="font" data-icon="edit" data-size="16" title="Toggle monospace / sans font" aria-label="Toggle monospace or sans font" aria-pressed="false"></button>
     <span class="ros-spacer"></span>
-    <input class="ros-input" id="filename" placeholder="Untitled.txt" spellcheck="false" aria-label="File name" style="width:210px;height:32px">
+    <input class="ros-input notepad-name" id="filename" placeholder="Untitled.txt" spellcheck="false" aria-label="File name">
   </div>
 
   <div class="app-body">
     <div class="editor-shell">
-      <textarea id="editor" class="editor wrap" spellcheck="false" placeholder="Start typing… your work stays on this device."></textarea>
+      <textarea id="editor" class="editor wrap" spellcheck="false" aria-label="Document"></textarea>
+      <div class="editor-empty" id="editor-empty">
+        <span class="ros-empty-icon" data-icon="file-text" data-size="20"></span>
+        <div class="ros-empty-title">Blank document</div>
+        <div class="ros-empty-text">Start typing, or open a text file.</div>
+        <div class="ros-empty-actions">
+          <button class="ros-btn sm" id="empty-start" type="button">Start typing</button>
+          <button class="ros-btn sm ghost" id="empty-open" type="button">Open file</button>
+        </div>
+      </div>
     </div>
   </div>
 

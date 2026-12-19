@@ -1,5 +1,5 @@
 import { SHORTCUT_ACTIONS, SHORTCUT_GROUPS, LOCAL_KEYS, comboHtml, getKeys } from '../shared/shortcuts.js';
-import { escapeHtml } from '../shared/ui.js';
+import { escapeHtml, trapTabKey } from '../shared/ui.js';
 
 /**
  * The keyboard shortcut card (Alt+Shift+? by default).
@@ -18,6 +18,8 @@ export function createShortcutHelp({ taskbar, commandBar, controlCenter } = {}) 
   }
 
   let listening = false;
+  let previousFocus = null;
+  const card = backdrop.querySelector('.shortcut-card');
   const isOpen = () => !backdrop.hidden;
 
   function render() {
@@ -57,12 +59,17 @@ export function createShortcutHelp({ taskbar, commandBar, controlCenter } = {}) 
         <span class="shortcut-foot-item">${comboHtml('system.command')} open search</span>
         <span class="shortcut-foot-item"><kbd>&gt;</kbd> on the desktop opens search too</span>
         <span class="ros-spacer"></span>
-        <span class="shortcut-foot-item">Typing in a field or the Terminal never triggers these · rebind in Settings → Keyboard</span>`;
+        <span class="shortcut-foot-item">Rebind in Settings → Keyboard</span>`;
     }
   }
 
   function onKey(event) {
-    if (!isOpen() || event.key !== 'Escape') return;
+    if (!isOpen()) return;
+    if (event.key === 'Tab') {
+      trapTabKey(card, event);
+      return;
+    }
+    if (event.key !== 'Escape') return;
     event.preventDefault();
     event.stopPropagation();
     close();
@@ -96,6 +103,7 @@ export function createShortcutHelp({ taskbar, commandBar, controlCenter } = {}) 
     controlCenter?.close?.();
     if (commandBar?.isOpen?.()) commandBar.close?.();
     render();
+    previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     backdrop.hidden = false;
     bind();
     // Move focus out of an app iframe so Esc and the other shortcuts reach
@@ -107,6 +115,10 @@ export function createShortcutHelp({ taskbar, commandBar, controlCenter } = {}) 
     if (!isOpen()) return;
     backdrop.hidden = true;
     unbind();
+    if (previousFocus && previousFocus.isConnected && previousFocus !== document.body) {
+      previousFocus.focus({ preventScroll: true });
+    }
+    previousFocus = null;
   }
 
   function toggle() {

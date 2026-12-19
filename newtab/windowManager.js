@@ -299,7 +299,7 @@ export class WindowManager extends EventTarget {
     setTimeout(() => {
       target.style.display = 'none';
       target.classList.remove('minimizing');
-    }, 150);
+    }, 220);
     if (this.activeId === id) {
       this.activeId = null;
       const next = this.topVisible();
@@ -322,7 +322,7 @@ export class WindowManager extends EventTarget {
           { opacity: 0, transform: 'scale(.94) translateY(20px)' },
           { opacity: 1, transform: 'none' },
         ],
-        { duration: 190, easing: 'cubic-bezier(.2,.9,.25,1)' },
+        { duration: 220, easing: 'cubic-bezier(.2,.7,.3,1)' },
       );
     }
     this.focus(id);

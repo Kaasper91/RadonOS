@@ -5,7 +5,8 @@ import { initTheme, WALLPAPERS } from '../../shared/theme.js';
 import { vfs, dotfiles } from '../../shared/storageManager.js';
 import * as PKG from '../../shared/radonpkg.js';
 import { isExtension } from '../../shared/platform.js';
-import { openApp, closeSelf, notifyOwner, escapeHtml, formatBytes, formatDate, paintIcons } from '../../shared/ui.js';
+import { looksLikeAddress, normalizeAddress, searchUrl, extractUrls } from '../../shared/browserLinks.js';
+import { openApp, closeSelf, notifyOwner, escapeHtml, formatBytes, formatDate, paintIcons, emptyState } from '../../shared/ui.js';
 
 const $ = (selector) => document.querySelector(selector);
 const output = $('#term-output');
@@ -20,7 +21,28 @@ const state = {
 };
 
 /* --------------------------------------------------------------- output */
+function showEmptyState() {
+  output.innerHTML = '';
+  const box = document.createElement('div');
+  box.className = 'term-empty';
+  box.innerHTML = emptyState(
+    'terminal',
+    'Shell ready',
+    'Type a command, or start with help.',
+    '<button class="ros-btn sm" type="button" data-term-help>Show commands</button>',
+  );
+  box.querySelector('[data-term-help]').addEventListener('click', async () => {
+    output.innerHTML = '';
+    printEcho('help');
+    await COMMANDS.help.run([], 'help');
+    output.scrollTop = output.scrollHeight;
+    input.focus();
+  });
+  output.appendChild(box);
+}
+
 function print(html, className = '') {
+  output.querySelector('.term-empty')?.remove();
   const line = document.createElement('div');
   line.className = `term-line ${className}`;
   line.innerHTML = html;
@@ -216,7 +238,7 @@ const COMMANDS = {
     usage: 'clear',
     description: 'Clear the screen',
     async run() {
-      output.innerHTML = '';
+      showEmptyState();
     },
   },
 
@@ -284,7 +306,7 @@ const COMMANDS = {
       if (!long) {
         print(nodes.map((node) => (
           node.kind === 'folder'
-            ? `<span style="color:#7dd3fc">${escape(node.name)}/</span>`
+            ? `<span class="term-folder">${escape(node.name)}/</span>`
             : escape(node.name)
         )).join('   '));
         print(`${nodes.length} item${nodes.length === 1 ? '' : 's'}`, 'dim');
@@ -419,12 +441,13 @@ const COMMANDS = {
   },
 
   open: {
-    usage: 'open <app|url> [argument]',
-    description: 'Launch a RadonOS app or open a URL',
+    usage: 'open <app|url|domain> [argument]',
+    description: 'Launch a RadonOS app or open a website',
     async run([target, ...rest]) {
-      if (!target) throw new Error('Usage: open <app|url> [argument]');
-      if (/^https?:\/\//i.test(target)) {
-        openApp('browser', { url: target });
+      if (!target) throw new Error('Usage: open <app|url|domain> [argument]');
+      if (looksLikeAddress(target) || /^https?:\/\//i.test(target)) {
+        const url = /^https?:\/\//i.test(target) ? target : normalizeAddress(target);
+        openApp('browser', { url });
         print(`Opening ${escape(target)} in the RadonOS browser`, 'ok');
         return;
       }
@@ -442,6 +465,32 @@ const COMMANDS = {
       }
       openApp(app.id, args);
       print(`Launching ${escape(app.name)}${args.path ? ` with ${escape(args.path)}` : ''}`, 'ok');
+    },
+  },
+
+  web: {
+    usage: 'web <url|search terms>',
+    description: 'Open a website or search the web in the RadonOS browser',
+    async run(args) {
+      const text = args.join(' ').trim();
+      if (!text) throw new Error('Usage: web <url|search terms>');
+      let url;
+      let message;
+      if (looksLikeAddress(text)) {
+        url = normalizeAddress(text);
+        message = `Opening ${escape(text)} in the RadonOS browser`;
+      } else {
+        const embedded = extractUrls(text)[0];
+        if (embedded) {
+          url = embedded;
+          message = `Opening ${escape(embedded)} in the RadonOS browser`;
+        } else {
+          url = searchUrl(text);
+          message = `Searching the web for ${escape(text)}`;
+        }
+      }
+      openApp('browser', { url });
+      print(message, 'ok');
     },
   },
 
@@ -819,11 +868,12 @@ function banner() {
  | |_) / _\` |/ _\` |/ _ \\| '_ \\ | |  | \\___ \\
  |  _ < (_| | (_| | (_) | | | || |__| |___) |
  |_| \\_\\__,_|\\__,_|\\___/|_| |_| \\____/|____/  v${OS_VERSION}`;
+  output.innerHTML = '';
   const line = document.createElement('div');
-  line.className = 'term-line accent';
+  line.className = 'term-line';
   line.innerHTML = `<pre>${escape(art)}</pre>`;
   output.appendChild(line);
-  print('Type <span class="accent">help</span> for commands · <span class="accent">neofetch</span> for system info', 'dim');
+  print('Type <span class="accent">help</span> for commands.', 'dim');
   print('');
 }
 
@@ -1015,7 +1065,7 @@ document.addEventListener('click', (event) => {
   input.focus();
 });
 
-$('#btn-clear').addEventListener('click', () => { output.innerHTML = ''; input.focus(); });
+$('#btn-clear').addEventListener('click', () => { showEmptyState(); input.focus(); });
 $('#btn-help').addEventListener('click', async () => {
   printEcho('help');
   await COMMANDS.help.run([], 'help');

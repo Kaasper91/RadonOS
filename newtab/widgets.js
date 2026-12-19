@@ -1,6 +1,7 @@
 import { getSettings, updateSettings, onSettingsChange } from '../shared/settings.js';
 import { icon } from '../shared/icons.js';
 import { promptDialog, toast, escapeHtml, debounce, formatBytes } from '../shared/ui.js';
+import { looksLikeAddress, normalizeAddress, mergeBookmarks, hostLabel } from '../shared/browserLinks.js';
 import * as FS from '../shared/fs.js';
 
 const WEATHER_KEY = 'radonos:weather-cache';
@@ -278,7 +279,11 @@ export function createWidgets({ wm }) {
             </button>
           </div>`;
         }).join('')}
-      </div>` : `
+      </div>
+      <button type="button" class="bm-all" data-action="library">
+        <span>All bookmarks (${bookmarks.length})</span>
+        ${icon('arrow-right', { size: 13 })}
+      </button>` : `
       <div class="bm-empty">
         <span>No bookmarks yet</span>
         <button type="button" class="bm-empty-add" data-action="add">Add the first one</button>
@@ -301,13 +306,31 @@ export function createWidgets({ wm }) {
     widget.querySelectorAll('[data-remove]').forEach((button) => {
       button.addEventListener('click', async () => {
         const id = button.dataset.remove;
-        const next = getSettings().bookmarks.filter((bookmark) => bookmark.id !== id);
+        const current = getSettings().bookmarks || [];
+        const index = current.findIndex((bookmark) => bookmark.id === id);
+        const removed = current[index];
+        const next = current.filter((bookmark) => bookmark.id !== id);
         await updateSettings({ bookmarks: next });
-        toast('Bookmark removed');
+        toast(removed ? `Removed ${removed.title || hostLabel(removed.url)}` : 'Bookmark removed', {
+          iconName: 'star',
+          action: removed ? {
+            label: 'Undo',
+            run: async () => {
+              const list = [...(getSettings().bookmarks || [])];
+              if (list.some((bookmark) => bookmark.id === removed.id)) return;
+              list.splice(Math.max(0, Math.min(index, list.length)), 0, removed);
+              await updateSettings({ bookmarks: list });
+              toast('Bookmark restored', { type: 'success' });
+            },
+          } : null,
+        });
       });
     });
     widget.querySelectorAll('[data-action="add"]').forEach((button) => {
       button.addEventListener('click', addBookmark);
+    });
+    widget.querySelectorAll('[data-action="library"]').forEach((button) => {
+      button.addEventListener('click', () => wm.open('browser', { args: { library: 'bookmarks' } }));
     });
     return widget;
   }
@@ -325,19 +348,21 @@ export function createWidgets({ wm }) {
       title: 'Bookmark URL',
       label: 'Address',
       value: 'https://',
-      placeholder: 'https://example.com',
+      placeholder: 'example.com',
       confirmText: 'Save bookmark',
       iconName: 'link',
-      validate: (value) => (/^https?:\/\/\S+\.\S+/i.test(value) ? null : 'Enter a full http(s) URL'),
+      validate: (value) => (looksLikeAddress(value) ? null : 'Enter an address like example.com'),
     });
     if (!url) return;
-    const bookmarks = [...(getSettings().bookmarks || []), {
-      id: crypto.randomUUID(),
-      title,
-      url,
-    }];
-    await updateSettings({ bookmarks });
-    toast('Bookmark added', { type: 'success' });
+    const normalized = normalizeAddress(url);
+    if (!normalized) return;
+    const result = mergeBookmarks(getSettings().bookmarks || [], [{ title, url: normalized }]);
+    if (!result.added) {
+      toast('That site is already bookmarked', { iconName: 'info' });
+      return;
+    }
+    await updateSettings({ bookmarks: result.bookmarks });
+    toast('Bookmark added', { type: 'success', title: title || hostLabel(normalized) });
   }
 
   /* ------------------------------------------------------------- session */

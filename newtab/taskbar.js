@@ -3,9 +3,10 @@ import { icon, radonMark } from '../shared/icons.js';
 import { getSettings, updateSettings, onSettingsChange } from '../shared/settings.js';
 import { hasPassword, lockSettings, verifyPassword } from '../shared/lock.js';
 import { comboFor, keyLabel, paintShortcutHints } from '../shared/shortcuts.js';
-import { showContextMenu, showModal, toast, escapeHtml, formatBytes, relativeTime, clamp } from '../shared/ui.js';
+import { showContextMenu, showModal, toast, escapeHtml, formatBytes, relativeTime, clamp, emptyState, trapTabKey } from '../shared/ui.js';
 import { setVolume, playChime, playClick } from '../shared/audio.js';
 import { tabs, isExtension } from '../shared/platform.js';
+import { looksLikeAddress, normalizeAddress } from '../shared/browserLinks.js';
 import * as FS from '../shared/fs.js';
 
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -27,6 +28,7 @@ export function createTaskbar({ wm, desktop, widgets }) {
   const startButton = $('#start-button');
   const startMenu = $('#start-menu');
   const startSearch = $('#start-search');
+  const startSearchClear = $('#start-search-clear');
   const startApps = $('#start-apps');
   const startResults = $('#start-results');
   const trayDot = $('#tray-dot');
@@ -163,27 +165,39 @@ export function createTaskbar({ wm, desktop, widgets }) {
   renderBadge();
 
   /* ------------------------------------------------------------ popovers */
-  function closePopover() {
+  function closePopover({ restore = true } = {}) {
     if (!popover) return;
-    popover.el.remove();
-    popover.anchor?.classList.remove('open');
+    const { el, anchor } = popover;
+    const hadFocus = el.contains(document.activeElement);
+    el.remove();
+    anchor?.classList.remove('open');
+    anchor?.setAttribute('aria-expanded', 'false');
     document.removeEventListener('pointerdown', onOutside, true);
     document.removeEventListener('keydown', onPopReset, true);
     popover = null;
+    if (restore && (hadFocus || document.activeElement === document.body)) {
+      anchor?.focus?.({ preventScroll: true });
+    }
   }
 
   function onOutside(event) {
     if (!popover) return;
     if (popover.el.contains(event.target) || popover.anchor?.contains(event.target)) return;
     if (event.target.closest('.ros-modal-backdrop, .ros-menu')) return;
-    closePopover();
+    closePopover({ restore: false });
   }
 
   function onPopReset(event) {
-    if (event.key === 'Escape') {
-      event.stopPropagation();
-      closePopover();
+    if (!popover) return;
+    if (event.key === 'Tab') {
+      trapTabKey(popover.el, event);
+      return;
     }
+    if (event.key !== 'Escape') return;
+    // A modal, menu or palette above the popover owns Escape.
+    if (document.querySelector('.ros-modal-backdrop, .ros-menu, #command-bar:not([hidden]), #shortcut-overview:not([hidden])')) return;
+    event.stopPropagation();
+    closePopover();
   }
 
   function togglePopover(key, anchor, builder, { width = 318 } = {}) {
@@ -191,9 +205,12 @@ export function createTaskbar({ wm, desktop, widgets }) {
       closePopover();
       return;
     }
-    closePopover();
+    closePopover({ restore: false });
     const el = document.createElement('div');
     el.className = 'popover';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('tabindex', '-1');
+    el.setAttribute('aria-label', key);
     el.style.width = `${width}px`;
     el.style.maxHeight = 'calc(100vh - var(--taskbar-h) - 24px)';
     el.style.overflowY = 'auto';
@@ -204,7 +221,9 @@ export function createTaskbar({ wm, desktop, widgets }) {
     const measured = el.getBoundingClientRect().width || width;
     el.style.left = `${clamp(rect.right - measured, 8, window.innerWidth - measured - 8)}px`;
     anchor.classList.add('open');
+    anchor.setAttribute('aria-expanded', 'true');
     popover = { key, el, anchor };
+    el.focus({ preventScroll: true });
 
     setTimeout(() => {
       if (!popover || popover.key !== key) return;
@@ -242,9 +261,9 @@ export function createTaskbar({ wm, desktop, widgets }) {
       <div class="cal-head">
         <span class="cal-month">${first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</span>
         <div class="cal-nav">
-          <button type="button" data-cal="-1" title="Previous month">${icon('chevron-left', { size: 15 })}</button>
-          <button type="button" data-cal="today" title="Today">${icon('clock', { size: 14 })}</button>
-          <button type="button" data-cal="1" title="Next month">${icon('chevron-right', { size: 15 })}</button>
+          <button type="button" data-cal="-1" title="Previous month" aria-label="Previous month">${icon('chevron-left', { size: 15 })}</button>
+          <button type="button" data-cal="today" title="Today" aria-label="Today">${icon('clock', { size: 14 })}</button>
+          <button type="button" data-cal="1" title="Next month" aria-label="Next month">${icon('chevron-right', { size: 15 })}</button>
         </div>
       </div>
       <div class="cal-grid">
@@ -263,6 +282,7 @@ export function createTaskbar({ wm, desktop, widgets }) {
         if (step === 'today') currentMonth = new Date();
         else currentMonth = new Date(year, month + Number(step), 1);
         renderCalendar(el);
+        el.querySelector(`[data-cal="${step}"]`)?.focus({ preventScroll: true });
       });
     });
     el.querySelectorAll('.cal-day').forEach((button) => {
@@ -292,7 +312,7 @@ export function createTaskbar({ wm, desktop, widgets }) {
             <div class="notif-time">${relativeTime(item.at)}</div>
           </div>
         </div>`).join('')}</div>`
-    : `<div class="ros-empty" style="padding:26px 8px">${icon('bell', { size: 26 })}<span>You're all caught up.</span></div>`}
+    : emptyState('bell', 'All caught up', 'New notifications will show up here.')}
       <div class="popover-foot">
         <button class="ros-btn sm ghost" data-demo>Send test notification</button>
       </div>`;
@@ -306,7 +326,7 @@ export function createTaskbar({ wm, desktop, widgets }) {
     el.querySelector('[data-demo]')?.addEventListener('click', () => {
       notify({
         title: 'RadonOS',
-        body: 'Notifications appear here. Background alarms can post them too.',
+        body: 'Test notification from RadonOS.',
         iconName: 'check-circle',
         type: 'success',
       });
@@ -320,18 +340,17 @@ export function createTaskbar({ wm, desktop, widgets }) {
     const charging = battery ? battery.charging : true;
     el.innerHTML = `
       <div class="popover-title">${icon('battery', { size: 13 })} Battery</div>
-      <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px">
-        <span style="color:var(--accent)">${icon('battery', { size: 32, stroke: 1.4 })}</span>
+      <div class="battery-row">
+        <span class="battery-icon">${icon('battery', { size: 32, stroke: 1.4 })}</span>
         <div>
-          <div style="font-size:26px;font-weight:300;letter-spacing:-.03em">${percent}%</div>
+          <div class="battery-percent">${percent}%</div>
           <div class="ros-hint">${charging ? 'Charging' : 'On battery power'}</div>
         </div>
       </div>
       <div class="mon-bar"><span style="width:${percent}%"></span></div>
-      <div class="popover-section" style="margin-top:12px">
+      <div class="popover-section battery-details">
         <div class="perf-stat"><span>Status</span><b>${battery ? (charging ? 'Charging' : 'Discharging') : 'AC power'}</b></div>
-        <div class="perf-stat" style="margin-top:6px"><span>Time remaining</span><b>${battery?.dischargingTime ? `${Math.round(battery.dischargingTime / 60)} min` : '—'}</b></div>
-        <div class="perf-stat" style="margin-top:6px"><span>Source</span><b>${battery ? 'Battery API' : 'Unavailable'}</b></div>
+        <div class="perf-stat"><span>Time remaining</span><b>${battery?.dischargingTime ? `${Math.round(battery.dischargingTime / 60)} min` : '—'}</b></div>
       </div>`;
   }
 
@@ -350,8 +369,8 @@ export function createTaskbar({ wm, desktop, widgets }) {
         <div class="perf-stat"><span>CPU threads</span><b>${navigator.hardwareConcurrency || '?'}</b></div>
         <div class="perf-stat"><span>Session uptime</span><b>${Math.floor(performance.now() / 60000)} min</b></div>
       </div>
-      <div class="popover-section" style="margin-top:10px">
-        <div class="ros-hint">RadonOS <b>${OS_VERSION}</b> runs entirely inside this tab. No background document, no remote assets.</div>
+      <div class="popover-section">
+        <div class="ros-hint">RadonOS <b>${OS_VERSION}</b> · ${OS_CODENAME}</div>
       </div>
       <div class="popover-foot">
         <button class="ros-btn sm" data-open-files>${icon('folder', { size: 14 })} Open Files</button>
@@ -382,14 +401,13 @@ export function createTaskbar({ wm, desktop, widgets }) {
         <input type="range" min="0" max="100" value="${value}" aria-label="Volume">
         <span class="vol-value">${value}%</span>
       </div>
-      <div class="popover-section" style="margin-top:12px">
+      <div class="popover-section">
         <div class="ros-row">
           <span class="ros-hint">System sounds</span>
           <span class="ros-spacer"></span>
           <label class="ros-switch"><input type="checkbox" data-sounds ${settings.sounds ? 'checked' : ''}><span class="ros-switch-track"></span></label>
         </div>
-      </div>
-      <div class="ros-hint">Sounds are synthesized locally with the Web Audio API.</div>`;
+      </div>`;
 
     const slider = el.querySelector('input[type="range"]');
     const valueLabel = el.querySelector('.vol-value');
@@ -527,29 +545,20 @@ export function createTaskbar({ wm, desktop, widgets }) {
     ]);
     const windows = wm.list();
     const body = `
-      <div style="display:flex;align-items:center;gap:14px;margin-bottom:14px">
-        <span style="filter:drop-shadow(0 0 22px rgba(90,200,255,.35))">${radonMark(54)}</span>
+      <div class="about-head">
+        <span class="about-mark">${radonMark(48)}</span>
         <div>
-          <div style="font-size:22px;font-weight:600;letter-spacing:-.02em;color:var(--text)">RadonOS</div>
-          <div class="ros-hint">Version ${OS_VERSION} · ${OS_CODENAME}</div>
+          <div class="about-name">RadonOS</div>
+          <div class="ros-hint">Version ${OS_VERSION} · ${OS_CODENAME} · ${isExtension ? 'Extension' : 'Dev preview'}</div>
         </div>
       </div>
-      <p>A local-first desktop environment that turns the new tab page into a
-      workspace. Every app is sandboxed in its own window, files live in
-      IndexedDB, and nothing is uploaded anywhere.</p>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0">
+      <div class="about-stats">
         <div class="perf-stat"><span>Open windows</span><b>${windows.length}</b></div>
         <div class="perf-stat"><span>Files stored</span><b>${stats.files}</b></div>
         <div class="perf-stat"><span>Virtual disk</span><b>${formatBytes(stats.bytes)}</b></div>
         <div class="perf-stat"><span>Browser quota</span><b>${estimate?.quota ? formatBytes(estimate.quota) : 'unlimited'}</b></div>
-        <div class="perf-stat"><span>Runtime</span><b>${isExtension ? 'Extension' : 'Dev preview'}</b></div>
-        <div class="perf-stat"><span>Engine</span><b>Chromium · MV3</b></div>
       </div>
-      <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px">
-        ${['Manifest V3', 'IndexedDB VFS', 'ES modules', 'Web Audio', 'Battery API', 'CSS Grid'].map((tag) => `<span class="ros-kbd">${tag}</span>`).join('')}
-      </div>
-      <p class="ros-hint">Shortcuts: <span class="ros-kbd">${escapeHtml(comboFor('system.launcher'))}</span> start menu · <span class="ros-kbd">${escapeHtml(comboFor('system.command'))}</span> search · <span class="ros-kbd">${escapeHtml(comboFor('system.overview'))}</span> all shortcuts.</p>
-      <p class="ros-hint">Built as a single Chromium extension. Works in Chrome, Edge, Helium, Brave and other MV3 browsers.</p>`;
+      <p class="ros-hint">Shortcuts: <span class="ros-kbd">${escapeHtml(comboFor('system.launcher'))}</span> start menu · <span class="ros-kbd">${escapeHtml(comboFor('system.command'))}</span> search · <span class="ros-kbd">${escapeHtml(comboFor('system.overview'))}</span> all shortcuts.</p>`;
 
     showModal({
       title: 'About RadonOS',
@@ -605,15 +614,21 @@ export function createTaskbar({ wm, desktop, widgets }) {
     paintShortcutHints(startApps);
   }
 
+  function syncStartClear() {
+    if (startSearchClear) startSearchClear.hidden = !startSearch.value;
+    startSearch.setAttribute('aria-expanded', String(!!startSearch.value && !startResults.hidden));
+  }
+
   function showDefaultResults() {
     startResults.hidden = true;
     startResults.innerHTML = '';
     $('#start-default').hidden = false;
     resultItems = [];
+    syncStartClear();
   }
 
   function openStartMenu({ focus = true } = {}) {
-    closePopover();
+    closePopover({ restore: false });
     renderStartApps();
     startMenu.hidden = false;
     startButton.setAttribute('aria-expanded', 'true');
@@ -623,12 +638,17 @@ export function createTaskbar({ wm, desktop, widgets }) {
     if (focus) setTimeout(() => startSearch.focus(), 20);
   }
 
-  function closeStartMenu() {
+  function closeStartMenu({ restore = false } = {}) {
+    if (startMenu.hidden) return;
+    const hadFocus = startMenu.contains(document.activeElement);
     startMenu.hidden = true;
     startButton.setAttribute('aria-expanded', 'false');
     $('#taskbar-search').classList.remove('open');
     startSearch.value = '';
     showDefaultResults();
+    if (restore && (hadFocus || document.activeElement === document.body)) {
+      startButton.focus({ preventScroll: true });
+    }
   }
 
   function toggleStartMenu() {
@@ -641,6 +661,15 @@ export function createTaskbar({ wm, desktop, widgets }) {
     toggleStartMenu();
   });
   $('#taskbar-search').addEventListener('click', () => openStartMenu());
+  startSearchClear?.addEventListener('click', () => {
+    startSearch.value = '';
+    showDefaultResults();
+    startSearch.focus();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (startMenu.hidden) return;
+    if (event.key === 'Tab') trapTabKey(startMenu, event);
+  }, true);
 
   document.addEventListener('pointerdown', (event) => {
     if (startMenu.hidden) return;
@@ -688,6 +717,7 @@ export function createTaskbar({ wm, desktop, widgets }) {
       { title: 'Display settings', subtitle: 'Widgets, icon labels, boot animation', iconName: 'monitor', keywords: 'display widgets icons', run: () => wm.open('settings', { args: { section: 'desktop' } }) },
       { title: 'Open Terminal', subtitle: 'Command line', iconName: 'terminal', keywords: 'terminal shell command', shortcutId: 'app.terminal', run: () => wm.open('terminal') },
       { title: 'Keyboard shortcuts', subtitle: 'Open the shortcut card', iconName: 'command', keywords: 'keyboard shortcuts keys hotkeys overview', shortcutId: 'system.overview', run: () => window.RadonOS?.toggleShortcuts?.() },
+      { title: 'Bookmarks and history', subtitle: 'Saved sites, history, import and export', iconName: 'book', keywords: 'bookmarks history library saved sites favourites import export browser', run: () => wm.open('browser', { args: { library: 'bookmarks' } }) },
       { title: 'About RadonOS', subtitle: `Version ${OS_VERSION}`, iconName: 'info', keywords: 'about version info help', run: showAbout },
       { title: 'Toggle theme', subtitle: 'Switch light / dark', iconName: 'sun', keywords: 'theme dark light', shortcutId: 'system.theme', run: toggleTheme },
       { title: 'Lock screen', subtitle: 'Return to the lock screen', iconName: 'lock', keywords: 'lock away', shortcutId: 'system.lock', run: lockScreenNow },
@@ -734,6 +764,14 @@ export function createTaskbar({ wm, desktop, widgets }) {
     const actionHits = searchActions().filter((action) => (
       scoreMatch(action.title, needle) || scoreMatch(action.keywords || '', needle)
     ));
+    const bookmarkHits = (getSettings().bookmarks || [])
+      .map((bookmark) => ({
+        bookmark,
+        score: Math.max(scoreMatch(bookmark.title || '', needle), scoreMatch(bookmark.url || '', needle)),
+      }))
+      .filter((hit) => hit.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 5);
 
     let fileHits = [];
     let tabHits = [];
@@ -766,6 +804,14 @@ export function createTaskbar({ wm, desktop, widgets }) {
       shortcut: action.shortcutId ? comboFor(action.shortcutId) : '',
       run: action.run,
     }));
+    bookmarkHits.forEach(({ bookmark }) => entries.push({
+      group: 'Bookmarks',
+      title: bookmark.title,
+      subtitle: `${String(bookmark.url || '').replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/$/, '')} · saved site`,
+      iconName: 'star',
+      shortcut: '',
+      run: () => wm.open('browser', { args: { url: bookmark.url } }),
+    }));
     for (const node of fileHits) {
       const parent = await FS.pathString(node.parentId).catch(() => '/');
       entries.push({
@@ -774,9 +820,11 @@ export function createTaskbar({ wm, desktop, widgets }) {
         subtitle: `${node.parentId === FS.TRASH_ID ? 'Trash' : parent} · ${node.kind === 'folder' ? 'Folder' : formatBytes(node.size)}`,
         iconName: node.kind === 'folder' ? 'folder' : 'file-text',
         run: () => {
-          if (node.kind === 'folder') wm.open('explorer', { args: { path: `${parent === '/' ? '' : parent}/${node.name}` } });
-          else if (`${node.mime}`.startsWith('audio/') || `${node.mime}`.startsWith('video/')) wm.open('media', { args: { path: `${parent === '/' ? '' : parent}/${node.name}` } });
-          else wm.open('notepad', { args: { path: `${parent === '/' ? '' : parent}/${node.name}` } });
+          const path = `${parent === '/' ? '' : parent}/${node.name}`;
+          if (node.kind === 'folder') wm.open('explorer', { args: { path } });
+          else if (`${node.mime}`.startsWith('audio/') || `${node.mime}`.startsWith('video/')) wm.open('media', { args: { path } });
+          else if (node.mime === 'text/html' || /\.(html?|url|webloc|desktop)$/i.test(node.name)) wm.open('browser', { args: { path } });
+          else wm.open('notepad', { args: { path } });
         },
       });
     }
@@ -788,11 +836,26 @@ export function createTaskbar({ wm, desktop, widgets }) {
       run: () => tabs.open(tab.url),
     }));
 
+    const trimmed = query.trim();
+    const target = normalizeAddress(trimmed);
+    if (target) {
+      const isAddress = looksLikeAddress(trimmed);
+      entries.push({
+        group: 'Web',
+        title: isAddress ? `Open ${String(target).replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/$/, '')}` : `Search the web for “${trimmed}”`,
+        subtitle: isAddress ? 'Open in the RadonOS Browser' : 'Search in the RadonOS Browser',
+        iconName: isAddress ? 'globe' : 'search',
+        shortcut: '',
+        run: () => wm.open('browser', { args: { url: target } }),
+      });
+    }
+
     if (!entries.length) {
       $('#start-default').hidden = true;
       startResults.hidden = false;
       startResults.innerHTML = `<div class="start-empty">No results for “${escapeHtml(query)}”</div>`;
       resultItems = [];
+      syncStartClear();
       return;
     }
 
@@ -801,6 +864,7 @@ export function createTaskbar({ wm, desktop, widgets }) {
     resultItems = entries;
     resultIndex = 0;
     renderSearchResults();
+    syncStartClear();
   }
 
   function renderSearchResults() {
@@ -814,7 +878,7 @@ export function createTaskbar({ wm, desktop, widgets }) {
       }
       html += `
         <button type="button" class="result-item${index === resultIndex ? ' active' : ''}" data-result="${index}">
-          <span class="result-icon" style="${item.color ? `color:${item.color}` : ''}">${icon(item.iconName || 'file', { size: 16 })}</span>
+          <span class="result-icon">${icon(item.iconName || 'file', { size: 16 })}</span>
           <span class="result-text">
             <span class="result-title">${escapeHtml(item.title)}</span>
             <span class="result-sub">${escapeHtml(item.subtitle || '')}</span>
@@ -848,6 +912,7 @@ export function createTaskbar({ wm, desktop, widgets }) {
 
   startSearch.addEventListener('input', () => {
     resultIndex = 0;
+    syncStartClear();
     void runSearch(startSearch.value);
   });
 
@@ -858,7 +923,7 @@ export function createTaskbar({ wm, desktop, widgets }) {
         startSearch.value = '';
         showDefaultResults();
       } else {
-        closeStartMenu();
+        closeStartMenu({ restore: true });
       }
       return;
     }
@@ -873,9 +938,9 @@ export function createTaskbar({ wm, desktop, widgets }) {
       event.preventDefault();
       if (resultItems.length) executeResult(resultIndex);
       else if (startSearch.value.trim()) {
-        // No app/file match: search the web in a RadonOS browser window.
+        // No result selected: open the typed address or search the web.
         closeStartMenu();
-        wm.open('browser', { args: { url: `https://duckduckgo.com/?q=${encodeURIComponent(startSearch.value.trim())}` } });
+        wm.open('browser', { args: { url: normalizeAddress(startSearch.value.trim()) } });
       }
     }
   });
@@ -914,10 +979,10 @@ export function createTaskbar({ wm, desktop, widgets }) {
   // Start-menu keys (Alt+Shift+Home and every other shell shortcut) are
   // dispatched by newtab/keys.js; this listener only closes on Escape.
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') {
-      if (!startMenu.hidden) closeStartMenu();
-      closePopover();
-    }
+    if (event.key !== 'Escape') return;
+    if (document.querySelector('.ros-modal-backdrop, .ros-menu, #command-bar:not([hidden]), #shortcut-overview:not([hidden])')) return;
+    if (!startMenu.hidden) closeStartMenu({ restore: true });
+    closePopover();
   });
 
   /* ------------------------------------------------------------- settings */

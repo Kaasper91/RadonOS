@@ -3,10 +3,16 @@ import { QUICK_LINKS } from '../../shared/registry.js';
 import { actionForEvent, comboFor, kbdHtml, paintShortcutHints } from '../../shared/shortcuts.js';
 import { loadSettings, getSettings, updateSettings, onSettingsChange } from '../../shared/settings.js';
 import { initTheme } from '../../shared/theme.js';
-import { paintIcons, toast, escapeHtml } from '../../shared/ui.js';
+import { paintIcons, toast, escapeHtml, emptyState } from '../../shared/ui.js';
 import { isExtension, runtime, tabs as browserTabs } from '../../shared/platform.js';
-import { LinkedWindow } from '../../shared/embedWindow.js';
 import { EMBED_BLOCKED } from '../../shared/framePolicy.js';
+import * as FS from '../../shared/fs.js';
+import {
+  addressesFromInput, extractUrls, hostLabel, isHttpUrl, isLocalPageUrl, localPageName,
+  localPageUrl, mergeBookmarks, normalizeAddress, parseBookmarkFile,
+  parseShortcutFile, titleFromUrl, urlKey,
+} from '../../shared/browserLinks.js';
+import { createLibrary } from './library.js';
 
 const $ = (selector) => document.querySelector(selector);
 
@@ -15,37 +21,40 @@ const blocked = $('#blocked');
 const address = $('#address');
 const strip = $('#tab-strip');
 const frameLayer = $('#frame-layer');
-const linked = new LinkedWindow();
+
+const STANDARD_SANDBOX = 'allow-scripts allow-forms allow-popups allow-downloads allow-same-origin allow-popups-to-escape-sandbox';
+const LOCAL_SANDBOX = 'allow-scripts allow-forms allow-popups allow-modals';
 
 /**
  * Tabs own their own frame and history, so switching does not reload the page
- * and every tab keeps its own back/forward stack. One RadonOS window has one
- * linked external window, so a frame-blocked page in any tab drives that.
+ * and every tab keeps its own back/forward stack. Every site is drawn in its
+ * own tab inside this window; nothing opens a separate popup for it.
  */
 const tabList = [];
 let activeId = null;
 let seq = 0;
+let library = null;
 
 /**
- * Whether this build can drop frame-blocking headers, which is what lets the
- * known-blocked hosts load in this window instead of a separate one. The
- * extension asks its service worker, which installs the declarativeNetRequest
- * rule; the hosted build has no server to rewrite responses and answers false.
+ * Ask the extension to cover this tab with the session rule that strips
+ * frame-blocking headers from subframes. Without an extension (hosted build)
+ * or a browser without declarativeNetRequest there is no way to remove those
+ * headers, so this resolves false and known frame-blockers get an in-page
+ * notice. A failed attempt is retried on the next navigation.
  */
-const frameUnlockReady = (async () => {
+async function ensureFrameUnlock() {
   if (!isExtension) return false;
-  const result = await runtime.send({ type: 'FRAME_UNLOCK' });
-  return result?.ok === true;
-})().catch(() => false);
+  try {
+    const result = await runtime.send({ type: 'FRAME_UNLOCK' });
+    return result?.ok === true;
+  } catch {
+    return false;
+  }
+}
 
 /* ------------------------------------------------------------- utilities */
 function normalize(input) {
-  const value = String(input || '').trim();
-  if (!value) return null;
-  if (/^https?:\/\//i.test(value)) return value;
-  if (/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(value)) return `https://${value}`;
-  if (value.startsWith('localhost')) return `http://${value}`;
-  return `https://duckduckgo.com/?q=${encodeURIComponent(value)}`;
+  return normalizeAddress(input);
 }
 
 function hostOf(url) {
@@ -66,6 +75,8 @@ function isBlocked(url) {
 const activeTab = () => tabList.find((tab) => tab.id === activeId) || null;
 
 function tabTitle(tab) {
+  if (tab.local) return tab.local.name || 'Local page';
+  if (isLocalPageUrl(tab.url)) return localPageName(tab.url) || 'Local page';
   const host = hostOf(tab.blockedUrl || tab.url).replace(/^www\./, '');
   return host || 'New tab';
 }
@@ -80,41 +91,8 @@ function setLoading(loading) {
   $('#nav-reload').classList.toggle('spinning', loading);
 }
 
-/* ------------------------------------------------------ linked page window */
-function renderLinkedWindow(state) {
-  const size = $('#linked-size');
-  if (!size || !state.bounds) return;
-  blocked.dataset.linkedWidth = String(state.bounds.width);
-  blocked.dataset.linkedHeight = String(state.bounds.height);
-  size.textContent = state.open
-    ? `Linked window · ${state.bounds.width} × ${state.bounds.height}`
-    : 'Linked window closed';
-  size.classList.toggle('closed', !state.open);
-  $('#linked-action').textContent = state.open ? 'Focus linked window' : 'Open linked window';
-}
-
-linked.addEventListener('change', (event) => renderLinkedWindow(event.detail));
-
-/** Hand the page to a browser window that mirrors this RadonOS window. */
-function openLinkedWindow(url) {
-  if (!url) return false;
-  const opened = linked.open(url);
-  renderLinkedWindow(linked.state);
-  if (!opened) {
-    toast('The browser blocked the linked window — allow pop-ups for RadonOS', {
-      type: 'error',
-      iconName: 'alert',
-      timeout: 5200,
-    });
-  }
-  return opened;
-}
-
-function focusLinkedWindow() {
-  if (linked.focus()) return;
-  // Closed by the user (or never created): bring it back at the current size.
-  const tab = activeTab();
-  if (tab?.url) openLinkedWindow(tab.url);
+function shortLabel(url) {
+  return String(url || '').replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/$/, '');
 }
 
 /* ------------------------------------------------------------------ tabs */
@@ -123,14 +101,16 @@ function createTab() {
   frame.className = 'browser-frame';
   frame.hidden = true;
   frame.referrerPolicy = 'no-referrer';
-  frame.setAttribute('sandbox', 'allow-scripts allow-forms allow-popups allow-downloads allow-same-origin allow-popups-to-escape-sandbox');
+  frame.setAttribute('sandbox', STANDARD_SANDBOX);
   frameLayer.append(frame);
 
   const tab = {
     id: `tab-${++seq}`,
     url: null,
     blockedUrl: null,
-    blockedOpened: false,
+    local: null,
+    localPages: new Map(),
+    objectUrl: null,
     history: [],
     index: -1,
     loading: false,
@@ -157,9 +137,11 @@ function closeTab(id) {
   const [tab] = tabList.splice(index, 1);
   clearTimeout(tab.timeout);
   tab.frame.remove();
-  // The popup belongs to the window, not the tab: close it once nothing wants it.
-  if (linked.isOpen && !tabList.some((entry) => entry.blockedUrl)) linked.close();
-
+  if (tab.objectUrl) URL.revokeObjectURL(tab.objectUrl);
+  const wasShowing = tab.url || tab.blockedUrl;
+  if (wasShowing && !isLocalPageUrl(tab.url)) {
+    library?.recordClosed(tab.blockedUrl || tab.url, tabTitle(tab));
+  }
   if (activeId !== id) {
     drawTabs();
     return;
@@ -172,22 +154,22 @@ function closeTab(id) {
 function drawTabs() {
   const newTabCombo = comboFor('browser.newTab');
   strip.innerHTML = tabList.map((tab) => `
-    <div class="tab${tab.id === activeId ? ' active' : ''}" data-tab="${tab.id}" role="tab"
+    <div class="tab${tab.id === activeId ? ' active' : ''}" data-tab="${tab.id}" role="tab" tabindex="${tab.id === activeId ? '0' : '-1'}"
          aria-selected="${tab.id === activeId}" title="${escapeHtml(tab.url || tab.blockedUrl || 'New tab')}">
       <span class="tab-title">${escapeHtml(tabTitle(tab))}</span>
-      <button class="tab-close" data-close="${tab.id}" title="Close tab" aria-label="Close tab">${icon('close', { size: 12 })}</button>
+      <button class="tab-close" data-close="${tab.id}" title="Close tab" aria-label="Close tab" tabindex="-1">${icon('close', { size: 12 })}</button>
     </div>`).join('')
     + `<button class="tab-new" id="tab-new" title="${escapeHtml(newTabCombo ? `New tab (${newTabCombo})` : 'New tab')}" aria-label="New tab">${icon('plus', { size: 14 })}</button>`;
 }
 
 function renderView(tab) {
-  const framed = !!tab.url && !tab.blockedUrl;
-  home.hidden = !!tab.url || !!tab.blockedUrl;
+  const hasPage = !!tab.url || !!tab.blockedUrl;
+  home.hidden = hasPage;
   blocked.hidden = !tab.blockedUrl;
-  tab.frame.hidden = !framed;
+  tab.frame.hidden = !(hasPage && !tab.blockedUrl);
   $('#embed-warning').hidden = !tab.slow;
   if (tab.blockedUrl) renderBlocked(tab);
-  if (!tab.url && !tab.blockedUrl) renderQuickLinks();
+  if (!hasPage) renderHome();
 }
 
 function activateTab(id) {
@@ -196,14 +178,18 @@ function activateTab(id) {
   activeId = id;
   for (const other of tabList) other.frame.hidden = true;
 
-  address.value = tab.url || tab.blockedUrl || '';
+  const shownUrl = tab.url || tab.blockedUrl || '';
+  address.value = shownUrl;
   $('#address-shell').classList.toggle('secure', (tab.url || '').startsWith('https://'));
   renderView(tab);
   drawTabs();
   updateNavButtons();
   setLoading(tab.loading);
+  syncBookmarkButton();
   if (tab.blockedUrl) {
-    setStatus(tab.blockedOpened ? 'Opened in a linked window' : 'Blocked from embedding', { url: tab.blockedUrl });
+    setStatus('Blocked from embedding', { url: tab.blockedUrl });
+  } else if (isLocalPageUrl(tab.url)) {
+    setStatus(tab.loading ? 'Loading…' : 'Local page', { url: localPageName(tab.url) });
   } else if (tab.url) {
     setStatus(tab.loading ? 'Loading…' : 'Loaded', { url: tab.url });
   } else {
@@ -211,18 +197,80 @@ function activateTab(id) {
   }
 }
 
+/* -------------------------------------------------------------- bookmarks */
+function currentPageUrl() {
+  const tab = activeTab();
+  const url = tab?.url || tab?.blockedUrl || '';
+  return url && !isLocalPageUrl(url) ? url : '';
+}
+
+function isBookmarked(url) {
+  if (!url) return false;
+  const key = urlKey(url);
+  return (getSettings().bookmarks || []).some((bookmark) => urlKey(bookmark.url) === key);
+}
+
+function syncBookmarkButton() {
+  const button = $('#bookmark');
+  if (!button) return;
+  const tab = activeTab();
+  const url = currentPageUrl();
+  const active = isBookmarked(url);
+  button.classList.toggle('active', active);
+  button.setAttribute('aria-pressed', String(active));
+  let title = 'Add bookmark';
+  if (isLocalPageUrl(tab?.url)) title = 'Local pages cannot be bookmarked';
+  else if (active) title = 'Remove bookmark';
+  else if (url) title = 'Bookmark this page';
+  button.title = title;
+  button.setAttribute('aria-label', title);
+  button.innerHTML = icon('star', { size: 16 });
+}
+
+async function toggleBookmark() {
+  const tab = activeTab();
+  if (isLocalPageUrl(tab?.url)) {
+    toast('Local pages cannot be bookmarked', { type: 'info', iconName: 'info' });
+    return;
+  }
+  const url = currentPageUrl();
+  if (!url) {
+    void library?.addBookmark();
+    return;
+  }
+  const bookmarks = getSettings().bookmarks || [];
+  const existing = bookmarks.find((bookmark) => urlKey(bookmark.url) === urlKey(url));
+  if (existing) {
+    await updateSettings({ bookmarks: bookmarks.filter((bookmark) => bookmark.id !== existing.id) });
+    toast('Bookmark removed', { iconName: 'star' });
+    return;
+  }
+  const result = mergeBookmarks(bookmarks, [{ title: titleFromUrl(url), url }]);
+  if (!result.added) {
+    toast('Already bookmarked', { type: 'info', iconName: 'star' });
+    return;
+  }
+  await updateSettings({ bookmarks: result.bookmarks });
+  const saved = result.bookmarks[result.bookmarks.length - 1];
+  toast(`Bookmarked ${saved?.title || hostLabel(url)}`, { type: 'success', iconName: 'star' });
+}
+
 /* ------------------------------------------------------------ navigation */
 function showHome(tab = activeTab()) {
   if (!tab) return;
   clearTimeout(tab.timeout);
+  if (tab.objectUrl) {
+    URL.revokeObjectURL(tab.objectUrl);
+    tab.objectUrl = null;
+  }
+  tab.local = null;
   tab.url = null;
   tab.blockedUrl = null;
-  tab.blockedOpened = false;
   tab.loading = false;
   tab.slow = false;
   tab.frame.hidden = true;
+  tab.frame.setAttribute('sandbox', STANDARD_SANDBOX);
   tab.frame.src = 'about:blank';
-  linked.close(); // leaving the page closes the window that was showing it
 
   if (tab.id !== activeId) return;
   address.value = '';
@@ -232,24 +280,103 @@ function showHome(tab = activeTab()) {
   setLoading(false);
   setStatus('Home');
   updateNavButtons();
+  syncBookmarkButton();
+}
+
+/** Remembered Blob for a local page address, so Back/Forward can render it again. */
+function localEntryFor(tab, url) {
+  if (!tab || !isLocalPageUrl(url)) return null;
+  const stored = tab.localPages?.get(url);
+  if (stored) return stored;
+  if (tab.local && localPageUrl(tab.local.name) === url) return tab.local;
+  return null;
+}
+
+/** Show a local .html page (from Files or a drop) inside a sandboxed tab. */
+function renderLocalPage(tab, { push = true, url = '' } = {}) {
+  const label = url || (tab?.local ? localPageUrl(tab.local.name) : '');
+  const entry = localEntryFor(tab, label);
+  if (!entry) return false;
+  clearTimeout(tab.timeout);
+  if (push) {
+    tab.history = tab.history.slice(0, tab.index + 1);
+    tab.history.push(label);
+    tab.index = tab.history.length - 1;
+  }
+  tab.local = entry;
+  tab.url = label;
+  tab.blockedUrl = null;
+  tab.slow = false;
+  tab.loading = true;
+  if (tab.objectUrl) URL.revokeObjectURL(tab.objectUrl);
+  tab.objectUrl = URL.createObjectURL(new Blob([entry.blob], { type: 'text/html' }));
+  tab.frame.setAttribute('sandbox', LOCAL_SANDBOX);
+  tab.frame.hidden = false;
+  tab.frame.src = tab.objectUrl;
+
+  if (tab.id === activeId) {
+    address.value = label;
+    $('#address-shell').classList.remove('secure');
+    renderView(tab);
+    setLoading(true);
+    setStatus('Loading…', { url: entry.name });
+    drawTabs();
+    updateNavButtons();
+    syncBookmarkButton();
+  }
+  return true;
+}
+
+function openLocalInTab(file, tab) {
+  if (!tab) return null;
+  const name = file?.name || 'page.html';
+  const entry = { name, blob: file };
+  const label = localPageUrl(name);
+  if (!tab.localPages) tab.localPages = new Map();
+  tab.localPages.set(label, entry);
+  if (tab.id !== activeId) activateTab(tab.id);
+  renderLocalPage(tab, { push: true, url: label });
+  return tab;
+}
+
+/** Open a local .html file (or a .url / .webloc shortcut from the VFS). */
+async function openPathInTab(path, tab) {
+  try {
+    const node = await FS.resolvePath(path);
+    if (!node || node.kind !== 'file') {
+      showHome(tab);
+      return;
+    }
+    const blob = await FS.readBlob(node.id);
+    const lower = node.name.toLowerCase();
+    if (lower.endsWith('.html') || lower.endsWith('.htm') || node.mime === 'text/html') {
+      openLocalInTab(new File([blob], node.name, { type: 'text/html' }), tab);
+      return;
+    }
+    if (lower.endsWith('.url') || lower.endsWith('.webloc') || lower.endsWith('.desktop')) {
+      const url = parseShortcutFile(node.name, await blob.text());
+      if (url) {
+        if (tab.id !== activeId) activateTab(tab.id);
+        void navigate(url, { tab });
+        return;
+      }
+    }
+    showHome(tab);
+  } catch {
+    showHome(tab);
+  }
 }
 
 function renderBlocked(tab) {
   const url = tab.blockedUrl;
-  $('#blocked-title').textContent = tab.blockedOpened
-    ? 'Opened in a linked window'
-    : 'This site needs its own window';
-  $('#blocked-text').innerHTML = `
-    <code>${escapeHtml(hostOf(url))}</code> sends headers that forbid being displayed inside
-    a frame, so RadonOS cannot draw it in this window. ${tab.blockedOpened
-      ? 'It is open in a browser window linked to this one: that window keeps this window’s size as you resize or move it, and closes with it.'
-      : 'Open it in a linked window and it will keep this window’s size as you resize or move it.'}`;
-  renderLinkedWindow(linked.state);
+  $('#blocked-title').textContent = 'This site blocks embedding';
+  $('#blocked-text').innerHTML = isExtension
+    ? `<code>${escapeHtml(hostOf(url))}</code> forbids embedding. Reload the tab, or copy the URL and open it in a real tab.`
+    : `<code>${escapeHtml(hostOf(url))}</code> forbids embedding on a web page. Copy the URL, or use Open in a real tab.`;
 }
 
-function showBlocked(tab, url, { opened = false } = {}) {
+function showBlocked(tab, url) {
   tab.blockedUrl = url;
-  tab.blockedOpened = opened;
   tab.loading = false;
   tab.slow = false;
   tab.frame.hidden = true;
@@ -260,11 +387,20 @@ function showBlocked(tab, url, { opened = false } = {}) {
   renderView(tab);
   drawTabs();
   setLoading(false);
-  setStatus(opened ? 'Opened in a linked window' : 'Blocked from embedding', { url });
+  setStatus('Blocked from embedding', { url });
   updateNavButtons();
+  syncBookmarkButton();
 }
 
 async function navigate(rawUrl, { push = true, force = false, tab = activeTab() } = {}) {
+  if (!tab) return;
+  if (isLocalPageUrl(rawUrl)) {
+    if (localEntryFor(tab, rawUrl)) {
+      if (tab.id !== activeId) activateTab(tab.id);
+      renderLocalPage(tab, { push, url: rawUrl });
+    }
+    return;
+  }
   const url = normalize(rawUrl);
   if (!url || !tab) return;
   clearTimeout(tab.timeout);
@@ -274,10 +410,10 @@ async function navigate(rawUrl, { push = true, force = false, tab = activeTab() 
     tab.history = tab.history.slice(0, tab.index + 1);
     tab.history.push(url);
     tab.index = tab.history.length - 1;
+    if (isHttpUrl(url)) library?.recordVisit(url, hostLabel(url));
   }
   tab.url = url;
   tab.blockedUrl = null;
-  tab.blockedOpened = false;
 
   const visible = tab.id === activeId;
   if (visible) {
@@ -286,22 +422,24 @@ async function navigate(rawUrl, { push = true, force = false, tab = activeTab() 
     blocked.hidden = true;
     home.hidden = true;
     $('#embed-warning').hidden = true;
+    syncBookmarkButton();
   }
 
-  // A site known to block framing still loads here whenever this build can
-  // strip those headers; only a build that cannot needs the external window.
-  if (!force && isBlocked(url) && !(await frameUnlockReady)) {
-    if (tab.url !== url) return;
-    const opened = openLinkedWindow(url);
-    showBlocked(tab, url, { opened });
-    return;
-  }
+  // The extension covers this tab before the frame loads: its session rule
+  // strips frame-blocking headers for every site, not only the known list.
+  const unlocks = await ensureFrameUnlock();
   // The tab moved on while the capability was being checked.
   if (tab.url !== url) return;
+  if (isLocalPageUrl(url)) return;
 
-  // RadonOS can frame this page again, so the external window is not needed.
-  if (linked.isOpen && !tab.blockedUrl) linked.close();
+  // Without the extension (or a browser that cannot strip headers), known
+  // frame-blockers get an in-page notice instead of a broken frame.
+  if (!force && isBlocked(url) && !unlocks) {
+    showBlocked(tab, url);
+    return;
+  }
 
+  tab.frame.setAttribute('sandbox', STANDARD_SANDBOX);
   tab.frame.hidden = false;
   tab.frame.src = url;
   tab.loading = true;
@@ -309,6 +447,7 @@ async function navigate(rawUrl, { push = true, force = false, tab = activeTab() 
     setLoading(true);
     drawTabs();
     setStatus('Loading…', { url });
+    updateNavButtons();
   }
 
   tab.timeout = setTimeout(() => {
@@ -320,8 +459,15 @@ async function navigate(rawUrl, { push = true, force = false, tab = activeTab() 
     $('#embed-warning').hidden = false;
     setStatus('Taking longer than expected', { url });
   }, 8000);
+}
 
-  if (visible) updateNavButtons();
+/** Open whatever was typed, pasted or dropped: URLs open, prose searches. */
+function openAddressInput(raw, { tab = null, forceNewTab = false } = {}) {
+  const urls = addressesFromInput(raw);
+  if (!urls.length) return;
+  const start = tab || (forceNewTab ? newTab() : (activeTab() || newTab()));
+  void navigate(urls[0], { tab: start });
+  for (const extra of urls.slice(1)) void navigate(extra, { tab: newTab() });
 }
 
 function onFrameLoad(tab) {
@@ -331,29 +477,42 @@ function onFrameLoad(tab) {
   if (tab.id !== activeId) return;
   setLoading(false);
   $('#embed-warning').hidden = true;
-  if (!tab.frame.hidden) setStatus('Loaded', { url: tab.url || '' });
+  if (!tab.frame.hidden) {
+    if (isLocalPageUrl(tab.url)) setStatus('Local page', { url: localEntryFor(tab, tab.url)?.name || localPageName(tab.url) });
+    else setStatus('Loaded', { url: tab.url || '' });
+  }
 }
 
 function goBack() {
   const tab = activeTab();
   if (!tab || tab.index <= 0) return;
   tab.index -= 1;
-  void navigate(tab.history[tab.index], { push: false, force: true, tab });
+  void navigate(tab.history[tab.index], { push: false, tab });
 }
 
 function goForward() {
   const tab = activeTab();
   if (!tab || tab.index >= tab.history.length - 1) return;
   tab.index += 1;
-  void navigate(tab.history[tab.index], { push: false, force: true, tab });
+  void navigate(tab.history[tab.index], { push: false, tab });
 }
 
 function reload() {
   const tab = activeTab();
-  if (!tab || !tab.url) return;
+  if (!tab) return;
+  if (isLocalPageUrl(tab.url) && localEntryFor(tab, tab.url)) {
+    renderLocalPage(tab, { push: false, url: tab.url });
+    return;
+  }
+  const target = tab.url || tab.blockedUrl;
+  if (!target) return;
+  if (tab.blockedUrl) {
+    void navigate(target, { push: false, tab });
+    return;
+  }
   const url = tab.url;
   tab.frame.src = 'about:blank';
-  setTimeout(() => navigate(url, { push: false, force: true, tab }), 60);
+  setTimeout(() => navigate(url, { push: false, tab }), 60);
 }
 
 function updateNavButtons() {
@@ -363,52 +522,198 @@ function updateNavButtons() {
 }
 
 /* ------------------------------------------------------------------ home */
-function renderQuickLinks() {
-  const bookmarks = (getSettings().bookmarks || []).slice(0, 4).map((bookmark) => ({
-    name: bookmark.title,
-    url: bookmark.url,
-    icon: 'star',
-    color: '#f5b544',
-    note: bookmark.url.replace(/^https?:\/\//, ''),
-  }));
-  const cards = [...QUICK_LINKS, ...bookmarks];
-
-  $('#quick-grid').innerHTML = cards.map((link) => `
-    <button class="quick-card" data-url="${escapeHtml(link.url)}" style="--quick-color:${link.color || 'var(--accent)'}">
+function quickCard(link) {
+  return `
+    <button class="quick-card" type="button" data-url="${escapeHtml(link.url)}" title="${escapeHtml(link.url)} (Ctrl-click for a new tab)">
       <span class="quick-icon">${icon(link.icon || 'globe', { size: 16 })}</span>
       <span class="quick-text">
         <span class="quick-name">${escapeHtml(link.name)}</span>
-        <span class="quick-note">${escapeHtml(link.note || link.url)}</span>
+        <span class="quick-note">${escapeHtml(link.note || shortLabel(link.url))}</span>
       </span>
-    </button>`).join('');
-
-  $('#quick-grid').querySelectorAll('[data-url]').forEach((button) => {
-    button.addEventListener('click', () => void navigate(button.dataset.url));
-  });
+    </button>`;
 }
 
-/* -------------------------------------------------------------- bookmark */
-async function saveBookmark() {
-  const tab = activeTab();
-  if (!tab?.url) {
-    toast('Open a page first', { type: 'info' });
-    return;
-  }
-  const url = tab.url;
+function renderHome() {
+  const bookmarkGrid = $('#bookmark-grid');
+  const quickGrid = $('#quick-grid');
+  if (!bookmarkGrid || !quickGrid) return;
   const bookmarks = getSettings().bookmarks || [];
-  if (bookmarks.some((bookmark) => bookmark.url === url)) {
-    toast('Already bookmarked', { type: 'info', iconName: 'star' });
+  bookmarkGrid.innerHTML = bookmarks.map((bookmark) => quickCard({
+    name: bookmark.title,
+    url: bookmark.url,
+    icon: 'star',
+    note: shortLabel(bookmark.url),
+  })).join('');
+  bookmarkGrid.hidden = !bookmarks.length;
+  const empty = $('#bookmark-empty');
+  if (empty) {
+    empty.hidden = !!bookmarks.length;
+    if (bookmarks.length) {
+      empty.innerHTML = '';
+    } else if (!empty.innerHTML.trim()) {
+      empty.innerHTML = emptyState(
+        'star',
+        'No bookmarks yet',
+        'Add a site, or import bookmarks from your browser.',
+        '<button class="ros-btn sm" type="button" data-home-empty="add">Add bookmark</button>'
+        + '<button class="ros-btn sm ghost" type="button" data-home-empty="import">Import</button>',
+      );
+      empty.querySelector('[data-home-empty="add"]')?.addEventListener('click', () => $('#home-add-bookmark')?.click());
+      empty.querySelector('[data-home-empty="import"]')?.addEventListener('click', () => $('#home-import-bookmarks')?.click());
+    }
+  }
+
+  const taken = new Set(bookmarks.map((bookmark) => urlKey(bookmark.url)));
+  const suggestions = QUICK_LINKS.filter((link) => !taken.has(urlKey(link.url)));
+  quickGrid.innerHTML = suggestions.map(quickCard).join('');
+  const quickSection = $('#quick-section');
+  if (quickSection) quickSection.hidden = !suggestions.length;
+}
+
+/* ------------------------------------------------------------------ drop */
+function droppedUrlsFromHtml(html) {
+  const source = String(html || '');
+  const anchor = source.match(/<a\b[^>]*\bhref\s*=\s*["']([^"']+)["']/i);
+  if (!anchor) return [];
+  const href = anchor[1].replace(/&amp;/g, '&').trim();
+  if (/^(?:javascript|data|place):/i.test(href)) return [];
+  return extractUrls(href);
+}
+
+async function openDroppedFiles(files, { forceNewTab = false } = {}) {
+  const items = [];
+  const bookmarks = [];
+  for (const file of files) {
+    const name = file.name || '';
+    const lower = name.toLowerCase();
+    try {
+      if (lower.endsWith('.url') || lower.endsWith('.webloc') || lower.endsWith('.desktop')) {
+        const url = parseShortcutFile(name, await file.text());
+        if (url) items.push({ type: 'url', url });
+        else toast(`${name}: no website address found`, { type: 'info', iconName: 'info' });
+        continue;
+      }
+      if (lower.endsWith('.html') || lower.endsWith('.htm')) {
+        const text = await file.text();
+        if (/NETSCAPE-Bookmark-file/i.test(text)) {
+          bookmarks.push(...parseBookmarkFile(name, text));
+          continue;
+        }
+        items.push({ type: 'local', file });
+        continue;
+      }
+      if (lower.endsWith('.json')) {
+        const text = await file.text();
+        const parsed = parseBookmarkFile(name, text);
+        if (parsed.length) {
+          bookmarks.push(...parsed);
+          continue;
+        }
+        for (const url of extractUrls(text)) items.push({ type: 'url', url });
+        continue;
+      }
+      if (lower.endsWith('.txt')) {
+        const text = await file.text();
+        const urls = extractUrls(text);
+        for (const url of urls) items.push({ type: 'url', url });
+        if (!urls.length) toast(`${name}: no links found`, { type: 'info', iconName: 'info' });
+        continue;
+      }
+      toast(`${name}: drop a web page, .url shortcut, bookmark file or list of links`, { type: 'info', iconName: 'info' });
+    } catch {
+      toast(`${name}: could not read that file`, { type: 'error', iconName: 'alert' });
+    }
+  }
+  if (bookmarks.length) await library?.commitImport(bookmarks);
+  if (!items.length) return;
+  let first = true;
+  for (const item of items) {
+    let target;
+    if (first && !forceNewTab) target = activeTab() || newTab();
+    else target = newTab();
+    first = false;
+    if (item.type === 'url') void navigate(item.url, { tab: target });
+    else openLocalInTab(item.file, target);
+  }
+}
+
+async function handleDrop(dataTransfer, { forceNewTab = false } = {}) {
+  if (!dataTransfer) return;
+  const files = [...(dataTransfer.files || [])];
+  if (files.length) {
+    await openDroppedFiles(files, { forceNewTab });
     return;
   }
-  let title = hostOf(url).replace(/^www\./, '');
-  try {
-    title = new URL(url).pathname.replace(/\/$/, '').split('/').pop() || title;
-  } catch { /* keep host title */ }
+  const uriList = String(dataTransfer.getData('text/uri-list') || '')
+    .split(/\r?\n/).map((line) => line.trim()).filter((line) => line && !line.startsWith('#')).join('\n');
+  let text = uriList || String(dataTransfer.getData('text/plain') || '').trim();
+  let urls = extractUrls(text);
+  if (!urls.length) {
+    urls = droppedUrlsFromHtml(dataTransfer.getData('text/html'));
+    if (urls.length) text = urls[0];
+  }
+  if (!urls.length) {
+    if (!text) {
+      // Some pages only put text in text/html while dragging a selection.
+      text = String(dataTransfer.getData('text/html') || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+    }
+    if (!text) return;
+    const target = normalizeAddress(text);
+    if (!target) return;
+    if (forceNewTab) newTab(target);
+    else void navigate(target);
+    return;
+  }
+  const start = forceNewTab ? newTab() : (activeTab() || newTab());
+  void navigate(urls[0], { tab: start });
+  for (const extra of urls.slice(1)) void navigate(extra, { tab: newTab() });
+}
 
-  await updateSettings({
-    bookmarks: [{ id: crypto.randomUUID(), title, url }, ...bookmarks].slice(0, 40),
+function initDropTarget() {
+  const hint = $('#drop-hint');
+  const hasPayload = (event) => {
+    const types = [...(event.dataTransfer?.types || [])];
+    return types.includes('Files') || types.includes('text/uri-list') || types.includes('text/plain') || types.includes('text/html');
+  };
+  let depth = 0;
+  const hide = () => {
+    depth = 0;
+    document.body.classList.remove('drop-target');
+    if (hint) hint.hidden = true;
+  };
+  document.addEventListener('dragenter', (event) => {
+    if (!hasPayload(event)) return;
+    depth += 1;
+    const newTabTarget = !!event.target.closest?.('#tab-strip, .app-toolbar');
+    document.body.classList.add('drop-target');
+    if (hint) {
+      hint.hidden = false;
+      hint.textContent = newTabTarget ? 'Drop to open in a new tab' : 'Drop to open here';
+      hint.dataset.mode = newTabTarget ? 'new-tab' : 'current';
+    }
   });
-  toast(`Bookmarked ${title}`, { type: 'success', iconName: 'star' });
+  document.addEventListener('dragover', (event) => {
+    if (!hasPayload(event)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'copy';
+    if (hint && !hint.hidden) {
+      const newTabTarget = !!event.target.closest?.('#tab-strip, .app-toolbar');
+      hint.textContent = newTabTarget ? 'Drop to open in a new tab' : 'Drop to open here';
+      hint.dataset.mode = newTabTarget ? 'new-tab' : 'current';
+    }
+  });
+  document.addEventListener('dragleave', () => {
+    depth = Math.max(0, depth - 1);
+    if (!depth) hide();
+  });
+  document.addEventListener('drop', (event) => {
+    if (!hasPayload(event)) return;
+    event.preventDefault();
+    const newTabTarget = !!event.target.closest?.('#tab-strip, .app-toolbar') || hint?.dataset.mode === 'new-tab';
+    const data = event.dataTransfer;
+    hide();
+    void handleDrop(data, { forceNewTab: newTabTarget });
+  });
 }
 
 /* --------------------------------------------------------------- wiring */
@@ -426,15 +731,68 @@ strip.addEventListener('click', (event) => {
   if (tab) activateTab(tab.dataset.tab);
 });
 
+strip.addEventListener('keydown', (event) => {
+  if (event.altKey || event.ctrlKey || event.metaKey) return;
+  const tab = event.target.closest('[data-tab]');
+  if (!tab) return;
+  if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault();
+    activateTab(tab.dataset.tab);
+    return;
+  }
+  if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+    event.preventDefault();
+    const order = [...strip.querySelectorAll('[data-tab]')];
+    const at = order.indexOf(tab);
+    const next = order[(at + (event.key === 'ArrowRight' ? 1 : -1) + order.length) % order.length];
+    if (next) {
+      activateTab(next.dataset.tab);
+      strip.querySelector(`[data-tab="${next.dataset.tab}"]`)?.focus({ preventScroll: true });
+    }
+  }
+});
+
+strip.addEventListener('auxclick', (event) => {
+  if (event.button !== 1) return;
+  const close = event.target.closest('[data-close]');
+  if (close) {
+    event.preventDefault();
+    closeTab(close.dataset.close);
+  }
+});
+
 $('#nav-back').addEventListener('click', goBack);
 $('#nav-forward').addEventListener('click', goForward);
 $('#nav-reload').addEventListener('click', reload);
 $('#nav-home').addEventListener('click', () => showHome());
-$('#bookmark').addEventListener('click', saveBookmark);
-$('#go').addEventListener('click', () => void navigate(address.value));
+$('#bookmark').addEventListener('click', () => void toggleBookmark());
+$('#go').addEventListener('click', () => openAddressInput(address.value));
+$('#library-toggle')?.addEventListener('click', () => library?.toggle('bookmarks'));
+
+function openHomeLink(event) {
+  const card = event.target.closest('[data-url]');
+  if (!card) return;
+  const url = card.dataset.url;
+  if (event.ctrlKey || event.metaKey) newTab(url);
+  else void navigate(url);
+}
+home.addEventListener('click', openHomeLink);
+home.addEventListener('auxclick', (event) => {
+  if (event.button !== 1) return;
+  const card = event.target.closest('[data-url]');
+  if (!card) return;
+  event.preventDefault();
+  newTab(card.dataset.url);
+});
+$('#home-add-bookmark')?.addEventListener('click', () => void library?.addBookmark());
+$('#home-import-bookmarks')?.addEventListener('click', () => void library?.importBookmarks());
 
 $('#external').addEventListener('click', async () => {
   const tab = activeTab();
+  if (isLocalPageUrl(tab?.url)) {
+    toast('Local pages only exist inside RadonOS', { type: 'info', iconName: 'info' });
+    return;
+  }
   if (!tab?.url) {
     toast('Nothing to open yet', { type: 'info' });
     return;
@@ -443,16 +801,13 @@ $('#external').addEventListener('click', async () => {
   toast('Opened in a real browser tab', { type: 'info', iconName: 'external' });
 });
 
-$('#warning-external').addEventListener('click', () => {
+$('#warning-external').addEventListener('click', async () => {
   const tab = activeTab();
-  if (tab?.url) openLinkedWindow(tab.url);
+  if (!tab?.url) return;
+  await browserTabs.open(tab.url);
+  toast('Opened in a real browser tab', { type: 'info', iconName: 'external' });
 });
 
-$('#blocked-focus').addEventListener('click', focusLinkedWindow);
-$('#blocked-tab').addEventListener('click', () => {
-  const tab = activeTab();
-  if (tab?.blockedUrl) void browserTabs.open(tab.blockedUrl);
-});
 $('#blocked-copy').addEventListener('click', async () => {
   const url = activeTab()?.blockedUrl;
   if (!url) return;
@@ -472,7 +827,7 @@ address.addEventListener('keydown', (event) => {
   if (event.altKey || event.ctrlKey || event.metaKey) return;
   if (event.key === 'Enter') {
     event.preventDefault();
-    void navigate(address.value);
+    openAddressInput(address.value);
   }
   if (event.key === 'Escape') {
     const tab = activeTab();
@@ -551,19 +906,34 @@ function paintKeyHints() {
   paintIcons();
   paintShortcutHints();
   paintKeyHints();
+  library = createLibrary({
+    navigate: (url) => { void navigate(url); },
+    openNewTab: (url) => { newTab(url); },
+  });
+  initDropTarget();
   void onSettingsChange(() => {
     paintShortcutHints();
     paintKeyHints();
     drawTabs();
+    renderHome();
+    syncBookmarkButton();
   });
 
-  const target = new URLSearchParams(location.search).get('url');
-  if (target) {
+  const params = new URLSearchParams(location.search);
+  const target = params.get('url');
+  const filePath = params.get('path');
+  const libraryTab = params.get('library');
+  if (filePath) {
+    const tab = newTab();
+    await openPathInTab(filePath, tab);
+  } else if (target) {
     const tab = createTab();
     activateTab(tab.id);
-    void navigate(target, { tab });
+    openAddressInput(target, { tab });
   } else {
     newTab();
   }
+  renderHome();
+  syncBookmarkButton();
+  if (libraryTab) library.open(libraryTab === 'history' ? 'history' : 'bookmarks');
 })();
-

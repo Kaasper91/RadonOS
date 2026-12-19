@@ -49,7 +49,8 @@ export function mimeFor(name) {
   const e = ext(name).toLowerCase();
   return {
     '.txt': 'text/plain', '.md': 'text/markdown', '.js': 'text/javascript',
-    '.json': 'application/json', '.css': 'text/css', '.html': 'text/html',
+    '.json': 'application/json', '.css': 'text/css', '.html': 'text/html', '.htm': 'text/html',
+    '.url': 'text/plain', '.webloc': 'text/plain', '.desktop': 'text/plain',
     '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg',
     '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp',
     '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg',

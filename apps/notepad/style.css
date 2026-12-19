@@ -2,14 +2,30 @@
    Notepad
    ===================================================================== */
 
-.editor-shell { background: var(--n-1); }
+.editor-shell { position: relative; background: var(--n-1); }
 .editor { caret-color: var(--accent); }
-.editor::placeholder { color: var(--ink-3); }
+.notepad-name { width: 210px; height: 32px; }
 
+.editor-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: var(--sp-2);
+  padding: var(--sp-6) var(--sp-4);
+  text-align: center;
+  pointer-events: none;
+  background: var(--n-1);
+}
+.editor-empty[hidden] { display: none; }
+.editor-empty .ros-empty-actions { pointer-events: auto; }
+.editor-empty { user-select: none; }
 #stat-state.dirty { color: var(--warn); }
 #stat-state.saved { color: var(--good); }
 #stat-stats { font-variant-numeric: tabular-nums; }
 
 @media (max-width: 560px) {
   .editor { padding: var(--sp-3); font-size: var(--fs-13); }
+  .notepad-name { width: 120px; }
 }

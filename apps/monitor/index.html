@@ -13,9 +13,9 @@
   <div class="app-toolbar">
     <span class="app-title">System Monitor</span>
     <div class="tb-sep"></div>
-    <button class="ros-btn sm ghost" id="monitor-refresh"><span data-icon="refresh" data-size="14"></span> Refresh</button>
+    <button class="ros-btn sm ghost" id="monitor-refresh" type="button"><span data-icon="refresh" data-size="14"></span> Refresh</button>
     <span class="ros-spacer"></span>
-    <input class="ros-input" id="monitor-filter" placeholder="Filter windows…" style="width:180px;height:30px">
+    <input class="ros-input monitor-filter" id="monitor-filter" placeholder="Filter windows…" aria-label="Filter windows" autocomplete="off" spellcheck="false">
   </div>
 
   <div class="app-body pane">
@@ -25,7 +25,7 @@
   </div>
 
   <div class="app-status">
-    <span id="mon-status">Live</span>
+    <span id="mon-status"></span>
     <span class="ros-spacer"></span>
     <span id="mon-engine"></span>
   </div>

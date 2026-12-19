@@ -50,5 +50,8 @@
       },
       "description": "Open RadonOS in a new tab"
     }
+  },
+  "omnibox": {
+    "keyword": "radon"
   }
 }

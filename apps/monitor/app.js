@@ -1,7 +1,7 @@
 import { loadSettings } from '../../shared/settings.js';
 import { initTheme } from '../../shared/theme.js';
 import { icon } from '../../shared/icons.js';
-import { paintIcons, formatBytes, escapeHtml, openApp, toast } from '../../shared/ui.js';
+import { paintIcons, formatBytes, escapeHtml, openApp, toast, emptyState } from '../../shared/ui.js';
 
 const $ = (selector) => document.querySelector(selector);
 
@@ -36,16 +36,24 @@ function paint() {
       <div class="stat-value">${stat.value}</div>
     </div>`).join('');
 
-  $('#mon-procs').innerHTML = shown.length ? shown.map((win) => `
+  const procs = $('#mon-procs');
+  procs.innerHTML = shown.length ? shown.map((win) => `
     <div class="proc-row" data-window="${win.id}">
-      <span style="color:${win.color}">${icon(win.icon, { size: 15 })}</span>
+      <span class="proc-icon">${icon(win.icon, { size: 15 })}</span>
       <span class="proc-name">${escapeHtml(win.title)}</span>
       <span class="muted">${escapeHtml(win.appId)}</span>
       <span class="muted">${win.minimized ? 'minimized' : win.active ? 'focused' : 'idle'}</span>
-      <button class="ros-btn sm ghost icon" data-close="${win.id}" data-icon="close" data-size="13" title="Close window"></button>
-    </div>`).join('') : '<div class="empty-hint">No windows match that filter.</div>';
+      <button class="ros-btn sm ghost icon" data-close="${win.id}" data-icon="close" data-size="13" title="Close window" aria-label="Close ${escapeHtml(win.title)}"></button>
+    </div>`).join('') : (filter
+    ? emptyState('search', 'No matching windows', 'Try another word.', '<button class="ros-btn sm" type="button" data-clear-filter>Clear filter</button>')
+    : emptyState('monitor', 'No open windows', 'Open an app from the taskbar to see it here.'));
+  procs.querySelector('[data-clear-filter]')?.addEventListener('click', () => {
+    $('#monitor-filter').value = '';
+    paint();
+    $('#monitor-filter').focus();
+  });
 
-  paintIcons();
+  paintIcons(procs);
   $('#mon-status').textContent = `${shown.length} of ${windows.length} windows`;
   $('#mon-engine').textContent = `${navigator.userAgent.includes('Chrome') ? 'Chromium' : 'Browser'} engine`;
 }
@@ -66,9 +74,8 @@ $('#mon-procs').addEventListener('click', (event) => {
 if (navigator.storage?.estimate) {
   navigator.storage.estimate().then((estimate) => {
     const used = document.createElement('div');
-    used.className = 'empty-hint';
-    used.style.marginTop = '10px';
-    used.textContent = `Virtual disk: ${formatBytes(estimate.usage || 0)} used of ${formatBytes(estimate.quota || 0)} available.`;
+    used.className = 'empty-hint monitor-note';
+    used.textContent = `Virtual disk: ${formatBytes(estimate.usage || 0)} of ${formatBytes(estimate.quota || 0)} available.`;
     $('.pane').appendChild(used);
   }).catch(() => {});
 }

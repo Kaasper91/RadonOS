@@ -2,13 +2,18 @@ import { icon } from '../../shared/icons.js';
 import * as FS from '../../shared/fs.js';
 import { loadSettings } from '../../shared/settings.js';
 import { initTheme } from '../../shared/theme.js';
-import { showModal, promptDialog, toast, paintIcons, escapeHtml, formatBytes, formatDate, openApp } from '../../shared/ui.js';
+import { showModal, promptDialog, toast, paintIcons, escapeHtml, formatBytes, formatDate, emptyState, openApp } from '../../shared/ui.js';
 
 const $ = (selector) => document.querySelector(selector);
 
 const editor = $('#editor');
 const filename = $('#filename');
+const emptyPanel = $('#editor-empty');
 const state = { nodeId: null, parentId: null, path: null, dirty: false };
+
+function syncEmpty() {
+  emptyPanel.hidden = editor.value.trim().length > 0 || document.activeElement === editor;
+}
 
 /* ---------------------------------------------------------------- status */
 function updateStats() {
@@ -18,8 +23,9 @@ function updateStats() {
   $('#stat-path').textContent = state.path || 'Not saved yet';
   const badge = $('#stat-state');
   badge.textContent = state.dirty ? 'Unsaved changes' : (state.nodeId ? 'Saved' : 'Draft');
-  badge.className = state.dirty ? 'dirty' : 'saved';
+  badge.className = state.dirty ? 'dirty' : (state.nodeId ? 'saved' : '');
   document.title = `${state.dirty ? '• ' : ''}${filename.value || 'Untitled'} — Notepad`;
+  syncEmpty();
 }
 
 function markDirty() {
@@ -57,18 +63,24 @@ async function openDialog() {
 
   const body = document.createElement('div');
   body.innerHTML = `
-    <div class="search-shell" style="width:100%">
+    <div class="search-shell pick-search">
       <span data-icon="search" data-size="15"></span>
-      <input id="pick-search" placeholder="Filter files" autocomplete="off">
+      <input id="pick-search" placeholder="Filter files" autocomplete="off" aria-label="Filter files" data-escape-clear>
+      <button class="search-clear" id="pick-clear" type="button" title="Clear" aria-label="Clear search" hidden><span data-icon="close" data-size="14"></span></button>
     </div>
     <div class="file-pick-list" id="pick-list"></div>`;
 
   const list = body.querySelector('#pick-list');
+  const pickInput = body.querySelector('#pick-search');
+  const pickClear = body.querySelector('#pick-clear');
   const paint = async (query = '') => {
     const needle = query.trim().toLowerCase();
     const filtered = nodes.filter((node) => node.name.toLowerCase().includes(needle));
+    pickClear.hidden = !query;
     if (!filtered.length) {
-      list.innerHTML = `<div class="ros-empty">${icon('file-text', { size: 24 })}<span>No text files found</span></div>`;
+      list.innerHTML = needle
+        ? emptyState('search', 'No matching files', 'Try another name.')
+        : emptyState('file-text', 'No text files yet', 'Create one in Notepad or Files.');
       return;
     }
     const rows = await Promise.all(filtered.slice(0, 60).map(async (node) => ({
@@ -87,7 +99,7 @@ async function openDialog() {
       button.addEventListener('click', async () => {
         const node = nodes.find((item) => item.id === button.dataset.id);
         await openFromNode(node);
-        document.querySelector('.ros-modal-backdrop')?.remove();
+        body.dispatchEvent(new CustomEvent('ros-modal-close', { bubbles: true, detail: null }));
         toast(`Opened ${node.name}`, { type: 'success' });
       });
     });
@@ -103,8 +115,20 @@ async function openDialog() {
     body,
     actions: [{ label: 'Cancel', value: null, variant: 'ghost' }],
   });
-  body.querySelector('#pick-search').addEventListener('input', (event) => paint(event.target.value));
-  setTimeout(() => body.querySelector('#pick-search')?.focus(), 60);
+  pickInput.addEventListener('input', (event) => paint(event.target.value));
+  pickInput.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || !pickInput.value) return;
+    event.preventDefault();
+    event.stopPropagation();
+    pickInput.value = '';
+    void paint('');
+  });
+  pickClear.addEventListener('click', () => {
+    pickInput.value = '';
+    void paint('');
+    pickInput.focus();
+  });
+  setTimeout(() => pickInput.focus(), 60);
   return modal;
 }
 
@@ -117,7 +141,6 @@ async function saveAs() {
     value: suggested,
     confirmText: 'Save to Documents',
     iconName: 'save',
-    hint: 'Saved inside the RadonOS virtual file system',
   });
   if (!name) return false;
 
@@ -182,7 +205,14 @@ function newDocument() {
 }
 
 /* ---------------------------------------------------------------- wiring */
-editor.addEventListener('input', markDirty);
+editor.addEventListener('input', () => {
+  markDirty();
+  syncEmpty();
+});
+editor.addEventListener('focus', syncEmpty);
+editor.addEventListener('blur', syncEmpty);
+$('#empty-start').addEventListener('click', () => editor.focus());
+$('#empty-open').addEventListener('click', () => void openDialog());
 editor.addEventListener('keydown', (event) => {
   if (event.key !== 'Tab' || event.altKey || event.ctrlKey || event.metaKey) return;
   event.preventDefault();
@@ -212,11 +242,13 @@ $('#reveal').addEventListener('click', () => {
 $('#wrap').addEventListener('click', (event) => {
   const wrapped = editor.classList.toggle('wrap');
   event.currentTarget.classList.toggle('active', wrapped);
+  event.currentTarget.setAttribute('aria-pressed', String(wrapped));
 });
 
 $('#font').addEventListener('click', (event) => {
   const serif = editor.classList.toggle('serif');
   event.currentTarget.classList.toggle('active', serif);
+  event.currentTarget.setAttribute('aria-pressed', String(serif));
 });
 
 filename.addEventListener('keydown', (event) => {

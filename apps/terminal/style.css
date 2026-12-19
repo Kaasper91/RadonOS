@@ -12,6 +12,7 @@
 .term-scroll *::selection { background: var(--accent-soft); color: var(--ink-1); }
 
 .term-line pre { margin: 0; font-family: var(--mono); font-size: var(--fs-12); line-height: 1.45; white-space: pre; }
+.term-folder { color: var(--ink-1); font-weight: 600; }
 
 .term-input:focus-visible {
   outline: 2px solid var(--accent);
@@ -29,7 +30,7 @@
   font-size: var(--fs-12);
 }
 .term-table .h { color: var(--ink-3); border-bottom: 1px solid var(--n-line); padding-bottom: var(--sp-1); }
-.term-table .dir { color: var(--accent); }
+.term-table .dir { color: var(--ink-1); }
 .term-table .file { color: var(--ink-1); }
 
 .term-suggest { display: flex; flex-wrap: wrap; gap: var(--sp-1); margin-top: var(--sp-1); }
@@ -44,5 +45,10 @@
   background: var(--n-3);
   cursor: pointer;
 }
-.term-chip:hover { border-color: var(--accent); color: var(--ink-1); }
-.term-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.term-chip:hover { background: var(--n-4); border-color: var(--n-control-hover, var(--n-control)); color: var(--ink-1); }
+.term-chip:active { background: var(--n-5); }
+.term-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.term-empty { padding: var(--sp-6) var(--sp-2); }
+.term-empty .ros-empty-icon { background: var(--n-2); }
+.term-empty .ros-empty-title { font-family: var(--mono); font-size: var(--fs-13); }

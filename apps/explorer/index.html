@@ -11,20 +11,21 @@
 </head>
 <body class="app">
   <div class="app-toolbar">
-    <button class="ros-btn icon ghost" id="nav-back" data-icon="chevron-left" data-size="17" title="Back"></button>
-    <button class="ros-btn icon ghost" id="nav-forward" data-icon="chevron-right" data-size="17" title="Forward"></button>
-    <button class="ros-btn icon ghost" id="nav-up" data-icon="arrow-up" data-size="16" title="Up one level"></button>
+    <button class="ros-btn icon ghost" id="nav-back" data-icon="chevron-left" data-size="17" title="Back" aria-label="Back"></button>
+    <button class="ros-btn icon ghost" id="nav-forward" data-icon="chevron-right" data-size="17" title="Forward" aria-label="Forward"></button>
+    <button class="ros-btn icon ghost" id="nav-up" data-icon="arrow-up" data-size="16" title="Up one level" aria-label="Up one level"></button>
     <div class="crumbs" id="crumbs"></div>
     <div class="search-shell">
       <span data-icon="search" data-size="15"></span>
-      <input id="search" type="text" placeholder="Search this folder" autocomplete="off" spellcheck="false">
+      <input id="search" type="text" placeholder="Search this folder" autocomplete="off" spellcheck="false" aria-label="Search this folder">
+      <button class="search-clear" id="search-clear" type="button" title="Clear search" aria-label="Clear search" hidden><span data-icon="close" data-size="14"></span></button>
     </div>
     <div class="tb-sep"></div>
     <button class="ros-btn sm" id="new-folder" title="New folder"><span data-icon="folder-plus" data-size="15"></span> Folder</button>
     <button class="ros-btn sm" id="new-file" title="New text file"><span data-icon="file-plus" data-size="15"></span> File</button>
-    <button class="ros-btn sm icon" id="upload" data-icon="upload" data-size="16" title="Upload files"></button>
-    <button class="ros-btn sm icon danger" id="empty-trash" data-icon="trash" data-size="16" title="Empty trash" hidden></button>
-    <button class="ros-btn sm icon ghost" id="view-toggle" data-icon="list" data-size="17" title="Switch to grid view"></button>
+    <button class="ros-btn sm icon" id="upload" data-icon="upload" data-size="16" title="Upload files" aria-label="Upload files"></button>
+    <button class="ros-btn sm icon danger" id="empty-trash" data-icon="trash" data-size="16" title="Empty trash" aria-label="Empty trash" hidden></button>
+    <button class="ros-btn sm icon ghost" id="view-toggle" data-icon="list" data-size="17" title="Switch to grid view" aria-label="Switch to grid view"></button>
     <input type="file" id="file-input" multiple hidden>
   </div>
 

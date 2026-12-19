@@ -2,7 +2,7 @@ import { icon } from '../../shared/icons.js';
 import * as FS from '../../shared/fs.js';
 import { loadSettings } from '../../shared/settings.js';
 import { initTheme } from '../../shared/theme.js';
-import { promptDialog, toast, paintIcons, escapeHtml, formatBytes } from '../../shared/ui.js';
+import { promptDialog, toast, paintIcons, escapeHtml, formatBytes, emptyState } from '../../shared/ui.js';
 
 const $ = (selector) => document.querySelector(selector);
 
@@ -67,7 +67,19 @@ async function renderPlaylist() {
   const list = $('#track-list');
   const visible = state.tracks.filter((track) => state.filter === 'all' || track.kind === state.filter);
   if (!visible.length) {
-    list.innerHTML = `<div class="ros-empty" style="padding:22px 8px">${icon('music', { size: 24 })}<span>No ${state.filter === 'all' ? 'media' : state.filter} files yet</span></div>`;
+    list.innerHTML = state.tracks.length
+      ? emptyState(
+        'music',
+        `No ${state.filter} files`,
+        'Try All to see every track.',
+        '<button class="ros-btn sm ghost" type="button" data-media-all>Show all</button>',
+      )
+      : emptyState('music', 'Playlist is empty', 'Import media or add a stream to start.');
+    list.querySelector('[data-media-all]')?.addEventListener('click', () => {
+      state.filter = 'all';
+      syncFilter();
+      void renderPlaylist();
+    });
   } else {
     list.innerHTML = visible.map((track) => {
       const index = state.tracks.indexOf(track);
@@ -99,7 +111,7 @@ async function renderPlaylist() {
 
   const audioCount = state.tracks.filter((track) => track.kind === 'audio').length;
   const videoCount = state.tracks.filter((track) => track.kind === 'video').length;
-  $('#library-meta').innerHTML = `${state.tracks.length} tracks · ${audioCount} audio · ${videoCount} video<br>Streams are session-only.`;
+  $('#library-meta').textContent = `${state.tracks.length} tracks · ${audioCount} audio · ${videoCount} video`;
   $('#stat-library').textContent = `${state.tracks.length} track${state.tracks.length === 1 ? '' : 's'}`;
 }
 
@@ -282,7 +294,8 @@ function formatTime(seconds) {
 function updateTransport() {
   const element = mediaElement();
   const playing = !element.paused && element.currentTime > 0;
-  $('#play').innerHTML = icon(playing ? 'pause' : 'play', { size: 22 });
+  $('#play').innerHTML = icon(playing ? 'pause' : 'play', { size: 20 });
+  $('#play').setAttribute('aria-label', playing ? 'Pause' : 'Play');
   $('#stat-state').textContent = state.index < 0
     ? 'Idle'
     : `${playing ? 'Playing' : 'Paused'} · ${state.tracks[state.index]?.kind || ''}`;
@@ -370,9 +383,18 @@ $('#play').addEventListener('click', togglePlay);
 $('#next').addEventListener('click', next);
 $('#prev').addEventListener('click', previous);
 
+function syncFilter() {
+  document.querySelectorAll('.seg-btn').forEach((node) => {
+    const active = node.dataset.filter === state.filter;
+    node.classList.toggle('active', active);
+    node.setAttribute('aria-pressed', String(active));
+  });
+}
+
 $('#shuffle').addEventListener('click', (event) => {
   state.shuffle = !state.shuffle;
   event.currentTarget.classList.toggle('on', state.shuffle);
+  event.currentTarget.setAttribute('aria-pressed', String(state.shuffle));
 });
 
 /**
@@ -388,6 +410,7 @@ function paintRepeat(button) {
     ? 'Repeat off'
     : single ? 'Loop this song' : 'Loop the playlist';
   button.setAttribute('aria-label', button.title);
+  button.setAttribute('aria-pressed', String(state.repeat !== 'off'));
 }
 
 $('#repeat').addEventListener('click', (event) => {
@@ -399,12 +422,14 @@ $('#filter').addEventListener('click', (event) => {
   const button = event.target.closest('[data-filter]');
   if (!button) return;
   state.filter = button.dataset.filter;
-  document.querySelectorAll('.seg-btn').forEach((node) => node.classList.toggle('active', node === button));
+  syncFilter();
   void renderPlaylist();
 });
 
 $('#add-url').addEventListener('click', () => void addStream());
 $('#import').addEventListener('click', () => $('#file-input').click());
+$('#empty-import').addEventListener('click', () => $('#file-input').click());
+$('#empty-add-url').addEventListener('click', () => void addStream());
 $('#file-input').addEventListener('change', async (event) => {
   await importMedia([...event.target.files]);
   event.target.value = '';
@@ -481,6 +506,7 @@ window.addEventListener('resize', () => {
   await initTheme();
   await FS.ready();
   paintIcons();
+  paintRepeat($('#repeat'));
   await loadLibrary();
 
   const path = new URLSearchParams(location.search).get('path');
@@ -490,9 +516,7 @@ window.addEventListener('resize', () => {
       const index = state.tracks.findIndex((track) => track.id === node.id);
       if (index >= 0) {
         state.filter = state.tracks[index].kind;
-        document.querySelectorAll('.seg-btn').forEach((button) => {
-          button.classList.toggle('active', button.dataset.filter === state.filter);
-        });
+        syncFilter();
         await renderPlaylist();
         await playTrack(index);
         return;

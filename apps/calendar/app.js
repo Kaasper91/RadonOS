@@ -51,12 +51,12 @@ function paint() {
       if (key === iso(today)) classes.push('today');
       if (key === selected) classes.push('selected');
       if (map[key]) classes.push('has-note');
-      return `<button type="button" class="${classes.join(' ')}" data-date="${key}">${date.getDate()}</button>`;
+      return `<button type="button" class="${classes.join(' ')}" data-date="${key}"${key === iso(today) ? ' aria-current="date"' : ''} aria-pressed="${key === selected}" aria-label="${dateLong.format(date)}">${date.getDate()}</button>`;
     }),
   ].join('');
 
   const count = Object.values(map).filter(Boolean).length;
-  $('#cal-count').textContent = count ? `${count} note${count === 1 ? '' : 's'} this month` : 'No notes yet';
+  $('#cal-count').textContent = count ? `${count} note${count === 1 ? '' : 's'}` : 'No notes yet';
   paintEditor();
 }
 

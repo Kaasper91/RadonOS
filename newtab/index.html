@@ -51,7 +51,7 @@
         <span class="shortcut-head-icon" data-icon="command" data-size="18"></span>
         <div class="shortcut-head-text">
           <div class="shortcut-title" id="shortcut-title">Keyboard shortcuts</div>
-          <div class="shortcut-sub">One Alt + Shift chord for everything. On a Mac, Alt is Option. Plain typing is never a shortcut.</div>
+          <div class="shortcut-sub">On a Mac, Alt is Option.</div>
         </div>
         <button class="tb-btn" id="shortcut-close" type="button" title="Close" aria-label="Close">
           <span data-icon="close" data-size="16"></span>
@@ -70,6 +70,7 @@
         <input class="cmdk-input" id="cmdk-input" type="text" autocomplete="off" spellcheck="false"
           placeholder="Search apps, windows, files and commands…" aria-label="Search RadonOS"
           role="combobox" aria-expanded="true" aria-controls="cmdk-results">
+        <button class="search-clear" id="cmdk-clear" type="button" title="Clear" aria-label="Clear search" hidden><span data-icon="close" data-size="14"></span></button>
         <kbd class="ros-kbd">Esc</kbd>
       </div>
       <div class="cmdk-results" id="cmdk-results" role="listbox" aria-label="Results"></div>
@@ -96,7 +97,7 @@
         <span class="start-mark" data-icon="mark" data-size="22"></span>
         <span class="panel-title">Applications</span>
       </button>
-      <button class="tb-search" id="taskbar-search" title="Search apps and files">
+      <button class="tb-search" id="taskbar-search" title="Search apps and files" aria-label="Search apps and files">
         <span data-icon="search" data-size="14"></span>
         <span class="tb-search-label">Search</span>
         <kbd data-hint="system.launcher"></kbd>
@@ -107,27 +108,27 @@
     <nav class="dock" id="dock" aria-label="Dock"></nav>
 
     <div class="tb-section tb-right">
-      <button class="tb-btn tray-btn" id="tray-memory" title="Performance">
+      <button class="tb-btn tray-btn" id="tray-memory" title="Performance" aria-label="Performance">
         <span data-icon="cpu" data-size="17"></span>
       </button>
-      <button class="tb-btn tray-btn" id="tray-volume" title="Volume">
+      <button class="tb-btn tray-btn" id="tray-volume" title="Volume" aria-label="Volume">
         <span data-icon="volume" data-size="17"></span>
       </button>
-      <button class="tb-btn tray-btn battery-btn" id="tray-battery" title="Battery">
+      <button class="tb-btn tray-btn battery-btn" id="tray-battery" title="Battery" aria-label="Battery">
         <span data-icon="battery" data-size="17"></span>
         <span class="battery-label" id="battery-label">100%</span>
       </button>
       <button class="tb-btn tray-btn" id="tray-control" data-shortcut="system.control" title="Control center" aria-haspopup="true" aria-expanded="false">
         <span data-icon="sliders" data-size="17"></span>
       </button>
-      <button class="tb-btn tray-btn" id="tray-theme" data-shortcut="system.theme" title="Toggle light / dark theme">
+      <button class="tb-btn tray-btn" id="tray-theme" data-shortcut="system.theme" title="Toggle light / dark theme" aria-label="Toggle light or dark theme">
         <span data-icon="moon" data-size="17"></span>
       </button>
-      <button class="tb-btn tray-btn" id="tray-bell" title="Notifications">
+      <button class="tb-btn tray-btn" id="tray-bell" title="Notifications" aria-label="Notifications">
         <span data-icon="bell" data-size="17"></span>
         <span class="tray-dot" id="tray-dot" hidden></span>
       </button>
-      <button class="tb-clock" id="tray-clock" title="Calendar">
+      <button class="tb-clock" id="tray-clock" title="Calendar" aria-label="Calendar and clock">
         <span class="clock-time" id="clock-time">--:--</span>
         <span class="clock-date" id="clock-date">&nbsp;</span>
       </button>
@@ -149,7 +150,8 @@
 
     <div class="start-search">
       <span data-icon="search" data-size="16"></span>
-      <input id="start-search" class="ros-input flat" type="text" placeholder="Search apps, files and actions" autocomplete="off" spellcheck="false" aria-label="Search">
+      <input id="start-search" class="ros-input flat" type="text" placeholder="Search apps, files and actions" autocomplete="off" spellcheck="false" aria-label="Search" role="combobox" aria-expanded="false" aria-controls="start-results">
+      <button class="search-clear" id="start-search-clear" type="button" title="Clear" aria-label="Clear search" hidden><span data-icon="close" data-size="14"></span></button>
       <kbd class="ros-kbd">Enter</kbd>
     </div>
 
@@ -164,18 +166,18 @@
     </div>
 
     <footer class="start-foot">
-      <button class="start-user" id="start-user">
+      <button class="start-user" id="start-user" title="Account settings">
         <span class="start-avatar" id="start-avatar">RU</span>
         <span class="start-user-text">
           <strong id="start-username">Radon User</strong>
         </span>
       </button>
       <div class="start-actions">
-        <button class="tb-btn" data-action="theme" data-shortcut="system.theme" title="Toggle theme"><span data-icon="moon" data-size="17"></span></button>
-        <button class="tb-btn" data-action="settings" data-shortcut="app.settings" title="Settings"><span data-icon="settings" data-size="17"></span></button>
-        <button class="tb-btn" data-action="about" title="About RadonOS"><span data-icon="info" data-size="17"></span></button>
-        <button class="tb-btn" data-action="lock" data-shortcut="system.lock" title="Lock screen"><span data-icon="lock" data-size="17"></span></button>
-        <button class="tb-btn" data-action="restart" title="Restart RadonOS"><span data-icon="power" data-size="17"></span></button>
+        <button class="tb-btn" data-action="theme" data-shortcut="system.theme" title="Toggle theme" aria-label="Toggle theme"><span data-icon="moon" data-size="17"></span></button>
+        <button class="tb-btn" data-action="settings" data-shortcut="app.settings" title="Settings" aria-label="Settings"><span data-icon="settings" data-size="17"></span></button>
+        <button class="tb-btn" data-action="about" title="About RadonOS" aria-label="About RadonOS"><span data-icon="info" data-size="17"></span></button>
+        <button class="tb-btn" data-action="lock" data-shortcut="system.lock" title="Lock screen" aria-label="Lock screen"><span data-icon="lock" data-size="17"></span></button>
+        <button class="tb-btn" data-action="restart" title="Restart RadonOS" aria-label="Restart RadonOS"><span data-icon="power" data-size="17"></span></button>
       </div>
     </footer>
   </div>

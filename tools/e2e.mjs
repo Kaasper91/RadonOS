@@ -606,53 +606,141 @@ const SCENARIOS = [
     },
   },
   {
-    name: 'Browser app detects frame-blocking sites and links a window that matches its size',
+    name: 'Browser keeps sites in its own tab without linked windows',
     script: `(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       const w = window.RadonOS.wm.open('browser', { args: { url: 'https://github.com/' } });
-      await new Promise((r) => setTimeout(r, 1400));
+      await wait(1400);
       const d = w.iframe.contentDocument;
       const blocked = {
         visible: !d.querySelector('#blocked').hidden,
         title: d.querySelector('#blocked-title')?.textContent,
-        text: d.querySelector('#blocked-text')?.textContent.trim().slice(0, 60),
         status: d.querySelector('#status-text')?.textContent,
+        linkedHooks: d.querySelectorAll('#linked-size, #linked-action, #blocked-focus, #blocked-tab, [data-linked-width], [data-linked-height]').length,
+        linkedText: /linked window/i.test(d.body.textContent || ''),
+        actions: [...d.querySelectorAll('#blocked button')].map((b) => b.id),
       };
-      const linked = () => ({
-        width: Number(d.querySelector('#blocked').dataset.linkedWidth),
-        height: Number(d.querySelector('#blocked').dataset.linkedHeight),
-        note: d.querySelector('#linked-size')?.textContent,
-        label: d.querySelector('#linked-action')?.textContent,
-      });
-      const atOpen = linked();
-      const openRect = { ...window.RadonOS.wm.find(w.id).rect };
-
-      window.RadonOS.wm.tile(w.id, 'left');
-      await new Promise((r) => setTimeout(r, 700));
-      const afterTile = linked();
-      const tiledRect = { ...window.RadonOS.wm.find(w.id).rect };
-
+      d.querySelector('#blocked-try')?.click();
+      await wait(700);
+      const tried = {
+        blockedHidden: d.querySelector('#blocked').hidden,
+        frameVisible: !!d.querySelector('#frame-layer iframe:not([hidden])'),
+        url: d.querySelector('#frame-layer iframe:not([hidden])')?.src || '',
+      };
       const address = d.querySelector('#address');
       address.value = 'example.com';
       address.dispatchEvent(new d.defaultView.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-      await new Promise((r) => setTimeout(r, 1600));
+      await wait(1600);
       const loaded = {
         frameVisible: !!d.querySelector('#frame-layer iframe:not([hidden])'),
         url: d.querySelector('#frame-layer iframe:not([hidden])')?.src || '',
         status: d.querySelector('#status-text')?.textContent,
         panelHidden: d.querySelector('#blocked').hidden,
       };
-      return { blocked, loaded, atOpen, openRect, afterTile, tiledRect, home: !d.querySelector('#home').hidden };
+      return { extension: location.protocol === 'chrome-extension:', blocked, tried, loaded };
+    })()`,
+    assert(report) {
+      const checks = [
+        [report.blocked.linkedHooks === 0 && report.blocked.linkedText === false,
+          'no linked-window controls or copy in the Browser'],
+        [report.loaded.frameVisible && report.loaded.url.startsWith('https://example.com') && report.loaded.panelHidden,
+          `example.com loaded in the tab (${report.loaded.status})`],
+      ];
+      if (report.extension) {
+        checks.push([!report.blocked.visible, 'github.com loads inside the Browser in the extension']);
+      } else {
+        checks.push([report.blocked.visible && report.blocked.title === 'This site blocks embedding'
+          && report.blocked.status === 'Blocked from embedding',
+        `github.com gets an in-page notice in the hosted build (“${report.blocked.title}”)`]);
+        checks.push([report.blocked.actions.join(',') === 'blocked-try,blocked-copy',
+          `notice only offers in-tab retry and copy (${report.blocked.actions.join(', ')})`]);
+        checks.push([report.tried.blockedHidden && report.tried.frameVisible
+          && report.tried.url.startsWith('https://github.com/'),
+        'Try to embed anyway attempts the frame inside the same tab']);
+      }
+      return checks;
+    },
+  },
+  {
+    name: 'Browser: every way in — address bar, bookmarks, library import, drops and local pages',
+    script: `(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const w = window.RadonOS.wm.open('browser');
+      await wait(900);
+      const d = w.iframe.contentDocument;
+      const W = w.iframe.contentWindow;
+
+      const home = {
+        bookmarkCards: d.querySelectorAll('#bookmark-grid .quick-card').length,
+        quickCards: d.querySelectorAll('#quick-grid .quick-card').length,
+        bookmarkEmptyHidden: d.querySelector('#bookmark-empty')?.hidden,
+      };
+
+      d.querySelector('#library-toggle').click();
+      await wait(250);
+      const drawerOpen = !d.querySelector('#library').hidden;
+      const bookmarksBefore = d.querySelectorAll('#library-body .lib-row').length;
+      d.querySelector('[data-lib-action="import"]').click();
+      await wait(300);
+      const textarea = d.querySelector('#lib-import-text');
+      textarea.value = 'E2E Import | e2e-import.example\\n[e2e Markdown](https://e2e-markdown.example/page)';
+      textarea.dispatchEvent(new W.Event('input', { bubbles: true }));
+      [...d.querySelectorAll('.ros-modal-foot button')].find((b) => b.textContent.trim() === 'Import')?.click();
+      await wait(800);
+      const bookmarksAfter = d.querySelectorAll('#library-body .lib-row').length;
+      const importedTitles = [...d.querySelectorAll('#library-body .lib-title')].map((e) => e.textContent);
+      d.querySelector('[data-lib-tab="history"]').click();
+      const historyTabActive = d.querySelector('.drawer-tab.active')?.dataset.libTab === 'history';
+      d.querySelector('#library-close').click();
+
+      const drop = (target, setup) => {
+        const dt = new W.DataTransfer();
+        setup(dt);
+        target.dispatchEvent(new W.DragEvent('dragenter', { bubbles: true, cancelable: true, dataTransfer: dt }));
+        const hint = { hidden: d.querySelector('#drop-hint').hidden, text: d.querySelector('#drop-hint').textContent };
+        target.dispatchEvent(new W.DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
+        return hint;
+      };
+      const hint = drop(d.querySelector('#home'), (dt) => {
+        dt.items.add(new W.File(['<!doctype html><h1 id="e2e-local">Local page</h1>'], 'e2e-local.html', { type: 'text/html' }));
+      });
+      await wait(900);
+      const local = {
+        url: d.querySelector('#address').value,
+        status: d.querySelector('#status-text').textContent,
+        sandbox: d.querySelector('#frame-layer iframe').getAttribute('sandbox'),
+        hintShown: !hint.hidden,
+        hintText: hint.text,
+      };
+
+      d.querySelector('#nav-home').click();
+      await wait(200);
+      const address = d.querySelector('#address');
+      address.value = 'radon os browser';
+      address.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      await wait(400);
+      const searchUrl = address.value;
+      d.querySelector('#nav-home').click();
+      await wait(150);
+      address.value = 'example.com https://example.org/';
+      address.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      await wait(1800);
+      const tabs = [...d.querySelectorAll('.tab-strip .tab')].map((t) => t.textContent.trim().replace(/\\s+/g, ' '));
+      const multiAddress = d.querySelector('#address').value;
+      const history = JSON.parse(W.localStorage.getItem('radonos.browser.history') || '[]').map((e) => e.url);
+      return { home, drawerOpen, bookmarksBefore, bookmarksAfter, importedTitles, historyTabActive, local, searchUrl, tabs, multiAddress, history };
     })()`,
     assert(report) {
       return [
-        [report.blocked.visible, `github.com flagged as non-embeddable (${report.blocked.status})`],
-        [report.blocked.title === 'Opened in a linked window', `panel reads “${report.blocked.title}”`],
-        [report.atOpen.width === report.openRect.width && report.atOpen.height === report.openRect.height,
-          `linked window opened at the window size (${report.atOpen.note})`],
-        [report.afterTile.width === report.tiledRect.width && report.afterTile.height === report.tiledRect.height,
-          `linked window followed the resize to ${report.afterTile.width}×${report.afterTile.height}`],
-        [report.loaded.frameVisible && report.loaded.url.startsWith('https://example.com'), `example.com loaded (${report.loaded.status})`],
-        [report.loaded.panelHidden, 'navigating to an embeddable page leaves the linked-window panel'],
+        [report.home.bookmarkCards >= 4 && report.home.quickCards > 0 && report.home.bookmarkEmptyHidden, `home shows ${report.home.bookmarkCards} bookmarks and ${report.home.quickCards} quick links`],
+        [report.drawerOpen && report.historyTabActive, 'bookmark and history drawer opens'],
+        [report.bookmarksAfter === report.bookmarksBefore + 2 && report.importedTitles.includes('E2E Import') && report.importedTitles.includes('e2e Markdown'), `import added 2 bookmarks (${report.bookmarksAfter})`],
+        [report.local.url === 'radon-local:///e2e-local.html' && report.local.status === 'Local page', `dropped HTML opened locally (${report.local.url})`],
+        [report.local.hintShown && report.local.hintText === 'Drop to open here', `drop hint read “${report.local.hintText}”`],
+        [report.local.sandbox.includes('allow-scripts') && !report.local.sandbox.includes('allow-same-origin'), 'local page runs without same-origin access'],
+        [report.searchUrl === 'https://duckduckgo.com/?q=radon%20os%20browser', `prose became a search (${report.searchUrl})`],
+        [report.tabs.length === 2 && report.tabs[1].includes('example.org') && report.multiAddress === 'https://example.org/', `multi-URL opened ${report.tabs.length} tabs`],
+        [report.history.some((u) => u.includes('duckduckgo.com')) && report.history.some((u) => u.includes('example.com')), 'history records visited pages'],
       ];
     },
   },

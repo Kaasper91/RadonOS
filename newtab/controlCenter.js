@@ -18,7 +18,7 @@
 import { getSettings, updateSettings } from '../shared/settings.js';
 import { PALETTES, DEFAULT_GLASS, GLASS_LIMITS, applyAppearance } from '../shared/theme.js';
 import { icon } from '../shared/icons.js';
-import { escapeHtml } from '../shared/ui.js';
+import { escapeHtml, trapTabKey } from '../shared/ui.js';
 import { comboFor } from '../shared/shortcuts.js';
 import { setVolume, playClick } from '../shared/audio.js';
 
@@ -92,7 +92,7 @@ export function createControlCenter({ wm }) {
         <span class="cc-head-icon">${icon('sliders', { size: 16 })}</span>
         <div class="cc-head-text">
           <strong>Control center</strong>
-          <span>${settings.theme === 'auto' ? 'Following system theme' : `${settings.theme[0].toUpperCase()}${settings.theme.slice(1)} theme`} · ${palette}</span>
+          <span>${settings.theme === 'auto' ? 'Following system theme' : `${settings.theme[0].toUpperCase()}${settings.theme.slice(1)} theme`} · ${escapeHtml(PALETTES.find((item) => item.id === palette)?.name || palette)}</span>
         </div>
         <button class="tb-btn cc-close" id="cc-close" title="Close" aria-label="Close control center">
           ${icon('close', { size: 15 })}
@@ -227,16 +227,21 @@ export function createControlCenter({ wm }) {
     panel.querySelectorAll('[data-seg]').forEach((button) => {
       button.addEventListener('click', async () => {
         playClick();
-        await updateSettings({ [button.dataset.seg]: button.dataset.value });
+        const key = button.dataset.seg;
+        const value = button.dataset.value;
+        await updateSettings({ [key]: value });
         render();
+        panel.querySelector(`[data-seg="${key}"][data-value="${value}"]`)?.focus({ preventScroll: true });
       });
     });
 
     panel.querySelectorAll('[data-palette]').forEach((button) => {
       button.addEventListener('click', async () => {
         playClick();
-        await updateSettings({ palette: button.dataset.palette });
+        const next = button.dataset.palette;
+        await updateSettings({ palette: next });
         render();
+        panel.querySelector(`[data-palette="${next}"]`)?.focus({ preventScroll: true });
       });
     });
 
@@ -251,14 +256,19 @@ export function createControlCenter({ wm }) {
   function onOutside(event) {
     if (panel.contains(event.target) || trigger?.contains(event.target)) return;
     if (event.target.closest?.('.ros-modal-backdrop, .ros-menu, #command-bar')) return;
-    close();
+    close({ restore: false });
   }
 
   function onKey(event) {
-    if (event.key === 'Escape') {
-      event.stopPropagation();
-      close();
+    if (event.key === 'Tab') {
+      trapTabKey(panel, event);
+      return;
     }
+    if (event.key !== 'Escape') return;
+    // A modal, menu or palette above the panel owns Escape.
+    if (document.querySelector('.ros-modal-backdrop, .ros-menu, #command-bar:not([hidden]), #shortcut-overview:not([hidden])')) return;
+    event.stopPropagation();
+    close();
   }
 
   function open() {
@@ -282,8 +292,9 @@ export function createControlCenter({ wm }) {
     }, 0);
   }
 
-  function close() {
+  function close({ restore = true } = {}) {
     if (!isOpen()) return;
+    const hadFocus = panel.contains(document.activeElement);
     panel.hidden = true;
     trigger?.setAttribute('aria-expanded', 'false');
     trigger?.classList.remove('open');
@@ -291,6 +302,9 @@ export function createControlCenter({ wm }) {
       document.removeEventListener('pointerdown', onOutside, true);
       document.removeEventListener('keydown', onKey, true);
       outsideBound = false;
+    }
+    if (restore && (hadFocus || document.activeElement === document.body)) {
+      trigger?.focus({ preventScroll: true });
     }
   }
 

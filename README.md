@@ -36,22 +36,22 @@ desktop, published as a static app on GitHub Pages (see [Hosted version](#hosted
 
 | System | What it does |
 | --- | --- |
-| **Desktop** | Wallpaper engine (8 gradients, custom image URL, uploaded image stored in IndexedDB, dim + blur), draggable auto-snapping icon grid, marquee selection, right-click menus, "new shortcut"/"new note", sort and refresh, drag-and-drop file import into `Downloads`. |
+| **Desktop** | Wallpaper engine (8 gradients, custom image URL, uploaded image stored in IndexedDB, dim + blur), draggable auto-snapping icon grid, marquee selection, right-click menus, "new shortcut"/"new note", sort and refresh, drag-and-drop file import into `Downloads`, or drop a link on the desktop to open it in the Browser. |
 | **Window manager** | Floating windows with drag, 8-way resize, maximise/restore (double-click the title bar), edge snapping (left/right/top), **tiling layouts** (halves, quadrants, thirds, centred) via API, commands and `Alt`+`Shift` shortcuts, minimise with animation, z-order focus, keyboard cycling, per-app minimum sizes, and session restore after a reload. |
 | **Top panel** | Applications menu, search, the dock with running-app indicators, show-desktop strip, system tray (performance popover, volume with Web Audio master gain, Battery API status, theme toggle, notification centre) and a live clock with a month calendar. |
-| **Start menu** | Pinned app grid plus a unified search over apps, actions, **files in the virtual file system** and your real browser tabs (extension mode). Footer with user, settings, about, lock and restart. |
-| **Command bar** | `Alt`+`Shift`+`K` (or just `>` on the desktop) opens a spotlight that searches open windows, apps, 17 system commands, files and the web in one ranked list — fuzzy matching, grouped results, `↑`/`↓`/`Tab`/`↵`, single-key execution. |
+| **Start menu** | Pinned app grid plus a unified search over apps, actions, bookmarks, **files in the virtual file system**, your real browser tabs (extension mode), and a typed address or web search that opens in the Browser. Footer with user, settings, about, lock and restart. |
+| **Command bar** | `Alt`+`Shift`+`K` (or just `>` on the desktop) opens a spotlight that searches open windows, apps, 18 system commands, bookmarks, files and the web in one ranked list — typing an address opens it in the Browser, plain words search the web; fuzzy matching, grouped results, `↑`/`↓`/`Tab`/`↵`, single-key execution. |
 | **Control center** | Quick settings from the tray: brightness (overlay, not a filter), glass blur + saturation, master volume, theme and palette, dock placement/alignment, reduce motion, clock options. Sliders preview live and persist once per gesture. |
-| **Widgets** | Live weather (Open-Meteo with offline demo fallback), autosaving sticky note, bookmark list with in-place add/remove, and a measured session footer (window count, local data size). |
+| **Widgets** | Live weather (Open-Meteo with offline demo fallback), autosaving sticky note, bookmark list with in-place add/remove (addresses are normalized and de-duplicated; **All bookmarks** opens the Browser library), and a measured session footer (window count, local data size). |
 | **Files** | Sidebar quick access, breadcrumbs, back/forward/up history, list + grid views, recursive search, new folder/file, uploads, drag-and-drop import, image preview, download (Blob out to disk), rename, duplicate, properties, multi-select, trash, restore and empty-trash. |
 | **Notepad** | Opens and saves into the virtual file system, save-as, download, open-by-search dialog, word wrap and font toggles, live char/word/line counts, toolbar New / Open / Save buttons, "show in Files". |
-| **Terminal** | 27 built-in commands over the *real* file system with quoting, `>` redirection, tab completion, history, `Ctrl+C` to cancel the current line: `ls -l`, `cat`, `mkdir`, `touch`, `rm`, `mv`, `cp`, `open`, `theme`, `wallpaper`, `notify`, `calc`, `df`, `mem`, `uname`, `vfs` (ls/cat/write/rm/du/find/dotfiles), `radonpkg`, `neofetch`, `tabs`, `exit`. Installed packages extend the command table live. |
+| **Terminal** | 28 built-in commands over the *real* file system with quoting, `>` redirection, tab completion, history, `Ctrl+C` to cancel the current line: `ls -l`, `cat`, `mkdir`, `touch`, `rm`, `mv`, `cp`, `open` (apps, full URLs and bare domains), `web` (open a site or search the web in the Browser), `theme`, `wallpaper`, `notify`, `calc`, `df`, `mem`, `uname`, `vfs` (ls/cat/write/rm/du/find/dotfiles), `radonpkg`, `neofetch`, `tabs`, `exit`. Installed packages extend the command table live. |
 | **radonpkg** | A real (offline) package manager: `radonpkg search|install|remove|list|info` installs six CLI tools (`json`, `base64`, `uuid`, `hash`, `sysmon`, `tidy`), writes a manifest to `/System/Packages`, and retires the command again on removal. |
-| **Browser** | Tabs, each with its own frame and history, so switching never reloads a page and `Alt`+`Shift`+`=` / `-` add and close them while `[` / `]` step between them; address bar with search fallback, per-tab back/forward, quick-link home screen, bookmark saving, and real embedding for frame-blocking sites: in the extension a `declarativeNetRequest` rule drops `X-Frame-Options` / CSP `frame-ancestors` from frames RadonOS itself opened (`shared/framePolicy.js`), so Google, YouTube or GitHub load in the window; where those headers cannot be stripped, a **linked browser window** takes over at the RadonOS window's size and position, the RadonOS window steps out of the desktop while that page is elsewhere and comes back when the site window closes (`shared/embedWindow.js`). |
+| **Browser** | Tabs, each with its own frame and history, so switching never reloads a page and `Alt`+`Shift`+`=` / `-` add and close them while `[` / `]` step between them; per-tab back/forward, bookmark star, quick-link home screen and real embedding for frame-blocking sites: in the extension a session-scoped `declarativeNetRequest` rule drops `X-Frame-Options` / CSP `frame-ancestors` from sub-frames in the tabs that show RadonOS (`shared/framePolicy.js`), so Google, YouTube, GitHub or Spotify load in the Browser window itself — every site, not just a host list, while ordinary tabs keep their protection. Without the extension (hosted build), a site known to block framing gets an in-page notice with **Try to embed anyway** and **Copy URL**; no separate or linked window is opened. **Every way in:** type or paste an address, bare domain, `localhost`/IP, markdown link or search words (several URLs at once open extra tabs); pick a bookmark or quick link on the home screen; use the bookmarks & history drawer (add/remove, import browser HTML / RadonOS JSON / pasted links by file picker or drop, export HTML/JSON, history, recently closed); drop a link, several URLs, an HTML anchor, a `.url`/`.webloc`/`.desktop` shortcut, a bookmark file or a local `.html` page onto the Browser's own surfaces — home, tab strip, toolbar, blocked panel or library (tab strip/toolbar opens a new tab, elsewhere the current one); drop a link on the desktop, or open `.html`/shortcut files from Files (double-click or **Open in Browser**); use the command bar, start-menu search, Terminal (`open`, `web`) or the desktop **Open website in Browser…** menu and shortcuts (bare domains accepted); deep-link with `?url=`, `?open=`, `?path=` or `?app=browser&library=bookmarks|history`, or call `RadonOS.openUrl(url)`; in the extension, right-click a link, page or selection for the RadonOS menus, or type `radon` in the address bar and enter a site or search. Local `.html` pages render from a Blob in a sandbox without same-origin access (scripts run, the desktop stays safe) under a `radon-local:///` address and cannot be bookmarked or sent to a real tab. |
 | **Media** | Playlist from `/Music` and `/Videos`, audio player with a canvas visualiser (Web Audio analyser, synthesised fallback for CORS-restricted streams), video element, stream URLs, YouTube embeds, shuffle/repeat/volume/seek. Repeat cycles off → playlist → this song, and the button switches to a `1` glyph (`repeat-one`) while it loops one track. |
 | **Shell** | A flat top panel, Linux-style: Applications menu and search on the left, the dock (pinned apps plus whatever runs, with running and active indicators) in the middle, and the tray, monospace clock and show-desktop button on the right. Dark window headerbars, monochrome app glyphs and draggable sticky notes that live on the wallpaper. |
 | **Apps** | Twelve apps in total: Files, Browser, Terminal, Notepad, Media and Settings plus **Calculator** (own expression parser, CSP-safe), **Clock** (world clocks + stopwatch), **Calendar** (a note per day), **Notes** (pin any note to the desktop), **System Monitor** (windows, heap, storage) and **Help** (live shortcut list, apps, tips). |
-| **Desktop editing** | Right-click the wallpaper for New shortcut, New note, Sort icons and Restore app icons; icons drag to reorder, a right-click on an app icon removes it from the desktop, and sticky notes drag, edit in place and delete on their own. |
+| **Desktop editing** | Right-click the wallpaper for Open website in Browser…, New shortcut (bare domains accepted), New note, Sort icons and Restore app icons; icons drag to reorder, a right-click on an app icon removes it from the desktop, and sticky notes drag, edit in place and delete on their own. |
 | **Settings** | Five categories that drill into subcategory pages with a breadcrumb and circular back button. Appearance (theme dark/light/auto, 9 accents + custom colour, 4 palettes, liquid-glass blur/saturation/brightness, wallpaper presets/URL/upload, dim/blur, lock screen clock/session details/dimming/start lock and an optional password), Desktop (widgets, weather city + units, icon labels, layout reset, dock position + app-strip alignment, boot animation, reduced motion), System (user name, clock format, badge clock, sounds and volume, lock/restart), Storage (usage bars, JSON export/import, trash cleanup, reset, full erase) and About (runtime stats, shortcuts, features). |
 
 Everything is themed through CSS custom properties, so light/dark, palette, glass and accent changes apply
@@ -71,11 +71,13 @@ start menu and popovers together.
 2. Enable **Developer mode** (top right).
 3. Click **Load unpacked** and select the `radonos/` folder (the one containing `manifest.json`).
 4. Click **Open a new tab** — or press `Alt+Shift+Z` (the extension command). The RadonOS desktop should appear.
-5. Optional: click the toolbar icon (the atom) to open the desktop in a new tab; right-click a link on any
-   page to **Open link in RadonOS** or **Save link to RadonOS bookmarks**.
+5. Optional: click the toolbar icon (the atom) to open the desktop in a new tab; right-click a link to
+   **Open link in RadonOS** / **Save link to RadonOS bookmarks**, right-click the page for **Open this
+   page in RadonOS Browser**, select text and choose **Open “…” in RadonOS Browser**, or type `radon`
+   in the address bar followed by a site address or search words.
 
 To carry the extension to another machine, pack it first: `npm run ext:build` writes
-`dist/radonos-extension-<version>.zip` (49 files, ~180 KiB, no tooling or docs inside) and the same
+`dist/radonos-extension-<version>.zip` (68 files, ~232 KiB zipped, no tooling or docs inside) and the same
 tree signed as `dist/radonos-extension-<version>.crx` (CRX3). Unzip the archive and load the folder
 with step 3 — the zip is also what a store listing takes. A `.crx` installs by dragging it onto
 `chrome://extensions` on Linux, while Chrome and Edge refuse off-store CRX installs on Windows and
@@ -95,9 +97,13 @@ keep it, and every build with it keeps the same extension id.
 
 RadonOS also runs as a plain website, which is the fastest way to try it and needs no extension at all.
 Because every `chrome.*` call already funnels through `shared/platform.js`, the hosted build uses the
-localStorage + BroadcastChannel fallback and behaves identically — except that it has no access to your
-real browser tabs (start-menu search then covers apps, actions and files) and cannot set the toolbar
-badge clock.
+localStorage + BroadcastChannel fallback and behaves almost identically. It has no access to your real
+browser tabs (start-menu search then covers apps, actions, bookmarks and files) and cannot set the toolbar
+badge clock. The Browser's address bar, bookmarks, import/export, drag-drop, deep links and local pages
+work in both builds, but **frame-blocking sites (Google, YouTube, GitHub, Spotify, …) only load inside the
+Browser window in the extension**: the hosted build cannot strip `X-Frame-Options`/CSP framing headers, so
+it shows an in-page notice there (`Try to embed anyway` / `Copy URL`). The extension also adds the
+right-click menus, the `radon` address-bar keyword and that in-frame loading.
 
 | Environment | URL |
 | --- | --- |
@@ -108,7 +114,7 @@ origin root, so the build only ever emits relative URLs — which also means the
 on a user page, a custom domain or any other static host.
 
 ```bash
-npm run site:build   # assemble site/dist (70 files, ~665 KiB) with the origin root as base
+npm run site:build   # assemble site/dist (71 files, ~718 KiB) with the origin root as base
 npm run site:build -- --base /RadonOS   # the project-page shape CI builds
 npm run site:dev     # build, then serve site/dist the way GitHub Pages would, on :8787
 npm run site:test    # crawl that build over HTTP (pass an origin for a deployment)
@@ -204,8 +210,9 @@ identically while you iterate with hot reload.
 | `npm run dev` | Static dev server for the whole extension (correct MIME types, no cache). |
 | `npm run icons` | Regenerates `icons/icon-{16,32,48,128}.png` from the SDF renderer in `tools/make-icons.mjs`. |
 | `npm run validate` | Structural checks: manifest, every referenced file, every ES import, MV3 CSP violations. |
-| `npm test` | `validate` + service-worker unit suite + platform abstraction suite. |
-| `npm run e2e:web` | Full desktop walkthrough in a real headless Chromium (see below). |
+| `npm test` | `validate` + service-worker unit suite + platform abstraction suite + browser link-helper suite. |
+| `npm run test:browser` | Address parsing, URL extraction, shortcut files and bookmark import/export helpers (`shared/browserLinks.js`). |
+| `npm run e2e:web` | Full 19-scenario desktop walkthrough in a real headless Chromium (see below). |
 | `npm run e2e` | Same suite against the installed extension; auto-falls back to web mode when the browser refuses CLI loading. |
 | `node tools/shots.mjs` | Visual check: captures the desktop, start menu, command bar, modal, menu, every app window and light mode into `.shots/`. |
 
@@ -221,7 +228,7 @@ radonos/
 ├── newtab/                  The desktop itself (chrome_url_overrides.newtab)
 │   ├── index.html           Static chrome: wallpaper, desktop, window layer, taskbar, start menu, lock screen
 │   ├── style.css            Desktop shell styling (windows, taskbar, menus, widgets, popovers, animations)
-│   ├── boot.js              Boot sequence, global RadonOS API, deep links, session restore, error screen
+│   ├── boot.js              Boot sequence, global RadonOS API (openApp/openUrl), deep links, session restore, error screen
 │   ├── windowManager.js     Window lifecycle: open/close/minimise/maximise/drag/resize/snap/z-order/persist
 │   ├── desktop.js           Icon grid, drag + auto-snap, marquee select, context menus, file drop
 │   ├── taskbar.js           Running apps, start menu + search, tray popovers, notifications, about, lock
@@ -232,12 +239,14 @@ radonos/
 │   ├── controlCenter.js     Quick settings: display, sound, appearance, dock, behaviour
 │   └── widgets.js           Weather, sticky note, bookmarks, performance monitor
 ├── apps/                    One folder per app window (html + css + app.js, loaded in an iframe)
-│   ├── explorer/  notepad/  terminal/  browser/  media/  settings/
+│   ├── browser/             Tabs, address bar, home, library drawer (bookmarks/history/import/export)
+│   ├── explorer/  notepad/  terminal/  media/  settings/
 ├── shared/                  The "kernel" shared by the desktop and every app
 │   ├── platform.js          chrome.* abstraction with the http/dev fallback
 │   ├── settings.js          Defaults, deep merge, live subscriptions
 │   ├── idb.js               Promise wrapper around IndexedDB (kv + nodes stores)
 │   ├── fs.js                Virtual file system: folders, files, trash, search, stats, change events
+│   ├── browserLinks.js      Address parsing, URL extraction, shortcut files, bookmark import/export
 │   ├── theme.js             Accent colours, palettes, glass/brightness/dock tokens, wallpapers
 │   ├── themeEngine.css      Design-system layer: glass tokens, 4 palettes, ranges, segmented, swatches
 │   ├── storageManager.js    Unified persistence facade: POSIX-style VFS paths, config, dotfiles, capacity
@@ -246,11 +255,8 @@ radonos/
 │   ├── icons.js             Inline SVG icon set + RadonOS atom mark
 │   ├── shortcuts.js         Shortcut registry: Alt+Shift defaults, matching, migration, hints
 │   ├── ui.js                Toasts, modals, prompts, confirms, context menus, formatters, app helpers
-│   ├── framePolicy.js       Frame-blocking headers, and the declarativeNetRequest rule that
-│   │                        drops them from frames a RadonOS page opened
-│   ├── embedWindow.js       Linked browser windows for frame-blocked pages: opens at the
-│   │                        owning window's bounds, hides that window while the page is
-│   │                        elsewhere, and follows every resize and move
+│   ├── framePolicy.js       Frame-blocking headers, RadonOS-tab detection, and the
+│   │                        session-scoped declarativeNetRequest rule that drops them
 │   ├── lock.js              Lock-screen settings plus the salted PBKDF2 password hash and check
 │   ├── audio.js             Synthesised OS sounds behind a master volume
 │   ├── base.css / app.css   Design tokens + shared app chrome (toolbar, sidebar, lists, editor, terminal)
@@ -258,7 +264,7 @@ radonos/
 ├── assets/logo.svg          Logomark for docs
 ├── icons/                   Generated PNG icons
 └── tools/                   Dev server, icon renderer, validators, hosted build, extension packager
-                             and the four harnesses
+                             and the five harnesses
 ```
 
 ### How the pieces talk
@@ -287,7 +293,7 @@ radonos/
   fans out changes; `shared/theme.js` turns them into CSS custom properties.
 - **Files** live in IndexedDB (`radonos` → `nodes` store). `shared/fs.js` is the only writer and emits
   change events on a `BroadcastChannel`, so saving in Notepad refreshes the Files window instantly.
-- **The shell API** is exposed as `window.RadonOS` (`openApp`, `windows`, `notify`, `showAbout`, `fs`,
+- **The shell API** is exposed as `window.RadonOS` (`openApp`, `openUrl`, `windows`, `notify`, `showAbout`, `fs`,
   `updateSettings`). Apps use the helpers in `shared/ui.js` (`openApp`, `notifyOwner`, `closeSelf`,
   `windowId`) which degrade gracefully when a page is opened standalone.
 - **Window identity** is passed to each iframe as `?wid=<window-id>`, which is how `closeSelf()` closes
@@ -336,13 +342,14 @@ Everything below is runnable. The structural, service-worker, platform and hoste
 
 | Suite | Command | Coverage |
 | --- | --- | --- |
-| Structural | `npm run validate` | Every project file (76 at the time of writing); manifest parses, MV3 version, required permissions, every manifest/HTML/ES-module reference resolves, no inline handlers, `javascript:` URLs, `eval` or `new Function`. |
-| Service worker | `npm run test:sw` | 24 checks against a chrome.* stub: install defaults, alarm + badge clock, four context menus, link/bookmark hand-off, `GET_TABS` filtering, `OPEN_APP`, `NOTIFY`, `SAVE_BOOKMARK` (incl. idempotency), the frame-header rule (removes `X-Frame-Options`/CSP for RadonOS-initiated sub-frames only) and the `FRAME_UNLOCK` report that reads it back without rewriting it, linked popup windows (open at the RadonOS window bounds, resize, close), unknown messages, command and toolbar entry points. |
+| Structural | `npm run validate` | Every project file; manifest parses, MV3 version, required permissions, every manifest/HTML/ES-module reference resolves, no inline handlers, `javascript:` URLs, `eval` or `new Function`. |
+| Service worker | `npm run test:sw` | 30 checks against a chrome.* stub: install defaults, alarm + badge clock, six context menus (link, page, selection, save and open), the `radon` omnibox keyword (address and search), link/bookmark hand-off, `GET_TABS` filtering, `OPEN_APP`, `NOTIFY`, `SAVE_BOOKMARK` (incl. idempotency), removal of the old profile-wide frame rule, the session-scoped frame-header rule (removes `X-Frame-Options`/`Frame-Options`/CSP from sub-frames in RadonOS tabs only; adds, keeps and removes tabs as RadonOS tabs open, call `FRAME_UNLOCK` or close), unknown messages, command and toolbar entry points. |
 | Platform layer | `npm run test:platform` | 20 checks covering both branches of `shared/platform.js`: chrome.storage round-trips and change events, tab search/query/open, runtime messaging, extension URL building; then the localStorage/BroadcastChannel fallback used by the dev server. |
-| End-to-end | `npm run e2e:web` | 18 scenario groups in a real headless Chromium driving the actual UI: shell boot, Files listing, Notepad file load, Terminal commands creating real files, window drag/resize/maximize/minimize/focus/work-area clamping, start-menu search across apps/actions/files, tray calendar + notifications + theme persistence + lock screen, full VFS round-trip (create/rename/trash/restore/search), every Settings category drill-down and back, Browser embed detection + linked-window sizing, Media library + transport, window tiling (halves/quadrants/thirds + `Alt`+`Shift` shortcut), **command-bar ranking/execution/`Alt`+`Shift`+`K`**, **keyboard shortcuts (unique Alt+Shift defaults, app/window/theme/card/start/control/lock/browser keys, tooltips, plain typing inside a field)**, **control-center palette + top dock + glass blur persistence**, **storageManager + radonpkg round-trip**, **Terminal `uname`/`vfs`/`radonpkg`**, and session restore after a reload. |
+| Browser helpers | `npm run test:browser` | 47 checks over `shared/browserLinks.js`: address normalization (bare domains, `localhost`/IP, protocol-relative, wrapper unwrap, search fallback, blocked schemes), multi-URL extraction and de-duplication, `.url`/`.webloc`/`.desktop` shortcuts, Netscape HTML/JSON/text bookmark import, de-duplicating merge, HTML/JSON export round-trips and local-page URLs. |
+| End-to-end | `npm run e2e:web` | 19 scenario groups in a real headless Chromium driving the actual UI: shell boot, Files listing, Notepad file load, Terminal commands creating real files, window drag/resize/maximize/minimize/focus/work-area clamping, start-menu search across apps/actions/files, tray calendar + notifications + theme persistence + lock screen, full VFS round-trip (create/rename/trash/restore/search), every Settings category drill-down and back, Browser frame-blocking notice without linked windows (in-page notice, in-tab retry, no linked controls), Media library + transport, window tiling (halves/quadrants/thirds + `Alt`+`Shift` shortcut), **command-bar ranking/execution/`Alt`+`Shift`+`K`**, **keyboard shortcuts (unique Alt+Shift defaults, app/window/theme/card/start/control/lock/browser keys, tooltips, plain typing inside a field)**, **control-center palette + top dock + glass blur persistence**, **storageManager + radonpkg round-trip**, **Terminal `uname`/`vfs`/`radonpkg`**, **Browser entry points (home bookmarks, library import/history, drag-drop hint, sandboxed local HTML, search fallback, multi-URL tabs)**, and session restore after a reload. |
 | Hosted build | `npm run site:test` | 65 checks against a running GitHub Pages build: the `/` redirect document (and its no-JS fallback), the redirect script resolving the desktop **and keeping `?app=`/hash** (executed against stubs, not just grepped), `404.html` references loading **from a deep path**, trailing-slash directory redirects, POST rejection, 404s, every document and every referenced asset (status + MIME), no root-absolute URLs outside the site prefix, no `chrome-extension://` links, no tooling/keys/maps/Worker leftovers, and `.nojekyll` present. |
 | Deployed | `node tools/site-test.mjs <origin>` | The same 65 checks against a live origin, e.g. `https://kaasper91.github.io/RadonOS`. |
-| End-to-end | `node tools/e2e.mjs --url=<origin>` | The full 18-group UI suite in headless Chromium against a live origin: no console errors, CSP enforced (inline script injection blocked). |
+| End-to-end | `node tools/e2e.mjs --url=<origin>` | The full 19-group UI suite in headless Chromium against a live origin: no console errors, CSP enforced (inline script injection blocked), and no linked-window controls or copy in the Browser. |
 
 The e2e harness is dependency-free: it launches your installed Chromium with the remote debugging port,
 speaks CDP over Node's built-in `WebSocket`, and fails the process when any assertion or page error appears.
@@ -435,22 +442,21 @@ again as soon as focus leaves it.
 
 ## Limitations and roadmap
 
-- Pages that send `X-Frame-Options`/CSP `frame-ancestors` (Google, YouTube, GitHub, …) can only be
-  drawn in a window when those headers never arrive. The extension makes that happen: one dynamic
-  `declarativeNetRequest` rule removes them from sub-frame responses of the hosts in the known list
-  (`shared/framePolicy.js`), so those pages load in the browser window itself, including links
-  followed inside the frame. It costs the framed page its own script policy, and a site that tries to
-  frame-bust in JavaScript is stopped by the frame's sandbox, which cannot navigate the desktop away.
-  The rule is profile-wide for those hosts (it is scoped by resource type, not by tab), which is why
-  it names domains instead of asking for every site. The hosted
-  build is only files on a static host and cannot strip anything, so there the fallback is a linked
-  browser window that matches the RadonOS window's size and position and tracks resizes. So that the
-  page does not end up beside a duplicate of itself, the RadonOS window is minimized and the desktop
-  bar hides while the site window is open; both come back — with the panel still there — when it
-  closes. A load that never finishes offers the same window from the banner. The extension drives that popup through
-  `chrome.windows` and can resize it at any point; the hosted/dev build uses `window.open`, which the
-  browser only lets the page resize while the popup is still same-origin (after that it re-opens the
-  named window at the new size).
+- Pages that send `X-Frame-Options`/CSP `frame-ancestors` (Google, YouTube, GitHub, Spotify, …)
+  can only be drawn in a window when those headers never arrive. The extension makes that happen for
+  every site: a session-scoped `declarativeNetRequest` rule removes them from sub-frame responses in
+  the tabs that show RadonOS (`shared/framePolicy.js`), so pages load in the Browser window itself,
+  including links followed inside the frame. The rule is tied to RadonOS tab ids, so ordinary tabs
+  keep their clickjacking protection and top-level pages keep their policy. The trade-off is that
+  while a RadonOS tab is open, any sub-frame inside it — including nested third-party frames created
+  by a loaded page, or app embeds — loses that site's framing protection too; the browser's sandbox
+  still stops the frame from navigating the desktop away. It also costs the framed page its own script
+  policy, and a site that tries to frame-bust in JavaScript is stopped by the sandbox. The hosted build is only files on a static host and
+  cannot strip anything: the browser enforces the block on plain web pages there. For the known
+  frame-blocking hosts the Browser shows an in-page notice with **Try to embed anyway** and **Copy
+  URL** instead of opening a separate window; other blocking hosts show the browser's refusal inside
+  the tab. Install the extension to load those sites in the Browser.
+- The Browser's drag-drop responds on RadonOS surfaces (home screen, tab strip, toolbar, blocked panel and the library drawer). A loaded page inside the frame handles its own drops, so drop onto the tab strip or toolbar to hand a link to RadonOS instead. Local `.html` pages are sandboxed without same-origin access, cannot be bookmarked or sent to a real tab, and live only while their tab is open.
 - RadonOS deliberately binds nothing the browser keeps for itself: `Ctrl`+`W`/`T`/`N`/`L`/`R`/`F`,
   `Ctrl`+`Tab`, `Ctrl`+`1`–`9`, `F5`/`F11`, `Alt`+`Tab`, `Alt`+`F4` and the Windows keys are handled before
   a page (or an extension) ever sees them, so no handler could take them back. They still do what the

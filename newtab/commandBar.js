@@ -19,18 +19,21 @@
 import { getSettings, updateSettings } from '../shared/settings.js';
 import { APPS } from '../shared/registry.js';
 import { icon } from '../shared/icons.js';
-import { escapeHtml } from '../shared/ui.js';
+import { escapeHtml, trapTabKey } from '../shared/ui.js';
 import { comboFor } from '../shared/shortcuts.js';
+import { looksLikeAddress, normalizeAddress } from '../shared/browserLinks.js';
 import * as FS from '../shared/fs.js';
 
 const RECENT_KEY = 'radonos:cmdk-recent';
 const MAX_RESULTS = 42;
 const MAX_FILES = 6;
 
-const GROUPS = ['Windows', 'Applications', 'Commands', 'Files', 'Web'];
+const GROUPS = ['Windows', 'Applications', 'Commands', 'Bookmarks', 'Files', 'Web'];
 
 /** Order in which equally-scored entries are listed. */
 const groupRank = (group) => GROUPS.indexOf(group);
+
+const shortLabel = (url) => String(url || '').replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/$/, '');
 
 function readRecents() {
   try {
@@ -93,6 +96,7 @@ export function createCommandBar({ wm, taskbar, desktop, controlCenter }) {
   const input = document.querySelector('#cmdk-input');
   const results = document.querySelector('#cmdk-results');
   const counter = document.querySelector('#cmdk-count');
+  const clearButton = document.querySelector('#cmdk-clear');
   if (!backdrop || !input || !results) {
     console.warn('[RadonOS] Command bar markup is missing');
     return { open() {}, close() {}, toggle() {}, isOpen: () => false, search: async () => [] };
@@ -103,8 +107,17 @@ export function createCommandBar({ wm, taskbar, desktop, controlCenter }) {
   let token = 0;
   let opened = false;
   let closeOverlay = null;
+  let previousFocus = null;
 
   const isOpen = () => !backdrop.hidden;
+  const syncClear = () => { if (clearButton) clearButton.hidden = !input.value; };
+  const clearSearch = () => {
+    input.value = '';
+    syncClear();
+    index = 0;
+    input.focus();
+    void refresh();
+  };
 
   /* ------------------------------------------------------------- commands */
   function paletteTarget() {
@@ -154,6 +167,14 @@ export function createCommandBar({ wm, taskbar, desktop, controlCenter }) {
         keywords: 'keyboard shortcuts keys hotkeys overview help',
         shortcut: comboFor('system.overview'),
         run: () => window.RadonOS?.toggleShortcuts?.(),
+      },
+      {
+        key: 'cmd:bookmarks',
+        title: 'Bookmarks and history',
+        subtitle: 'Saved sites, history, import and export',
+        iconName: 'book',
+        keywords: 'bookmarks history library saved sites favourites import export browser',
+        run: () => wm.open('browser', { args: { library: 'bookmarks' } }),
       },
       {
         key: 'cmd:appearance',
@@ -338,20 +359,23 @@ export function createCommandBar({ wm, taskbar, desktop, controlCenter }) {
       const parent = await FS.pathString(node.parentId).catch(() => '/');
       const directory = parent === '/' ? '' : parent;
       const path = `${directory}/${node.name}`;
+      const mime = String(node.mime || '');
+      const browserFile = node.kind === 'file'
+        && (mime === 'text/html' || /\.(html?|url|webloc|desktop)$/i.test(node.name || ''));
       return {
         group: 'Files',
         key: `file:${node.id}`,
         title: node.name,
         subtitle: `${parent === '/' ? '/' : parent} · ${node.kind === 'folder' ? 'Folder' : 'File'}`,
-        iconName: node.kind === 'folder' ? 'folder' : 'file-text',
-        keywords: 'file folder vfs',
+        iconName: node.kind === 'folder' ? 'folder' : (browserFile ? 'globe' : 'file-text'),
+        keywords: browserFile ? 'file website browser html shortcut vfs' : 'file folder vfs',
         run: () => {
           if (node.kind === 'folder') {
             wm.open('explorer', { args: { path } });
             return;
           }
-          const mime = String(node.mime || '');
-          if (mime.startsWith('audio/') || mime.startsWith('video/')) wm.open('media', { args: { path } });
+          if (browserFile) wm.open('browser', { args: { path } });
+          else if (mime.startsWith('audio/') || mime.startsWith('video/')) wm.open('media', { args: { path } });
           else if (mime.startsWith('image/')) wm.open('explorer', { args: { path } });
           else wm.open('notepad', { args: { path } });
         },
@@ -359,9 +383,35 @@ export function createCommandBar({ wm, taskbar, desktop, controlCenter }) {
     }));
   }
 
+  function bookmarkEntries(query) {
+    const trimmed = query.trim();
+    if (!trimmed) return [];
+    return (getSettings().bookmarks || []).map((bookmark) => ({
+      group: 'Bookmarks',
+      key: `bookmark:${bookmark.id}`,
+      title: bookmark.title,
+      subtitle: `${shortLabel(bookmark.url)} · bookmark`,
+      iconName: 'star',
+      keywords: 'bookmark site website saved favourite',
+      run: () => wm.open('browser', { args: { url: bookmark.url } }),
+    }));
+  }
+
   function webEntry(query) {
     const trimmed = query.trim();
     if (!trimmed) return null;
+    if (looksLikeAddress(trimmed)) {
+      const url = normalizeAddress(trimmed);
+      return {
+        group: 'Web',
+        key: 'web:open',
+        title: `Open ${shortLabel(url)}`,
+        subtitle: 'Open in the RadonOS Browser',
+        iconName: 'globe',
+        keywords: 'web internet open url address site',
+        run: () => wm.open('browser', { args: { url } }),
+      };
+    }
     return {
       group: 'Web',
       key: 'web:search',
@@ -369,7 +419,7 @@ export function createCommandBar({ wm, taskbar, desktop, controlCenter }) {
       subtitle: 'Opens a RadonOS browser window',
       iconName: 'globe',
       keywords: 'web internet search duckduckgo',
-      run: () => wm.open('browser', { args: { url: `https://duckduckgo.com/?q=${encodeURIComponent(trimmed)}` } }),
+      run: () => wm.open('browser', { args: { url: normalizeAddress(trimmed) } }),
     };
   }
 
@@ -406,8 +456,9 @@ export function createCommandBar({ wm, taskbar, desktop, controlCenter }) {
       return ranked;
     }
     const files = await fileEntries(trimmed);
+    const bookmarks = bookmarkEntries(trimmed);
     const web = webEntry(trimmed);
-    const ranked = rank(trimmed, [...entries, ...files]).slice(0, web ? MAX_RESULTS - 1 : MAX_RESULTS);
+    const ranked = rank(trimmed, [...entries, ...bookmarks, ...files]).slice(0, web ? MAX_RESULTS - 1 : MAX_RESULTS);
     if (web) ranked.push({ ...web, score: 0 });
     return ranked;
   }
@@ -501,9 +552,11 @@ export function createCommandBar({ wm, taskbar, desktop, controlCenter }) {
     taskbar?.closeStartMenu?.();
     taskbar?.closePopover?.();
     controlCenter?.close?.();
+    previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     backdrop.hidden = false;
     backdrop.classList.remove('closing');
     input.value = seed;
+    syncClear();
     index = 0;
     input.focus();
     input.select();
@@ -517,6 +570,11 @@ export function createCommandBar({ wm, taskbar, desktop, controlCenter }) {
     items = [];
     token += 1;
     input.value = '';
+    syncClear();
+    if (previousFocus && previousFocus.isConnected && previousFocus !== document.body) {
+      previousFocus.focus({ preventScroll: true });
+    }
+    previousFocus = null;
   }
 
   function toggle(seed = '') {
@@ -527,27 +585,30 @@ export function createCommandBar({ wm, taskbar, desktop, controlCenter }) {
   /* -------------------------------------------------------------- events */
   input.addEventListener('input', () => {
     index = 0;
+    syncClear();
     void refresh();
   });
+  clearButton?.addEventListener('click', clearSearch);
 
   input.addEventListener('keydown', (event) => {
+    if (event.key === 'Tab') {
+      event.preventDefault();
+      if (!items.length) return;
+      index = (index + (event.shiftKey ? -1 : 1) + items.length) % items.length;
+      markActive();
+      return;
+    }
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
-      close();
+      if (input.value) clearSearch();
+      else close();
       return;
     }
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       if (!items.length) return;
       index = (index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
-      markActive();
-      return;
-    }
-    if (event.key === 'Tab') {
-      event.preventDefault();
-      if (!items.length) return;
-      index = (index + (event.shiftKey ? -1 : 1) + items.length) % items.length;
       markActive();
       return;
     }
@@ -560,13 +621,14 @@ export function createCommandBar({ wm, taskbar, desktop, controlCenter }) {
       const query = input.value.trim();
       if (!query) return;
       close();
-      wm.open('browser', { args: { url: `https://duckduckgo.com/?q=${encodeURIComponent(query)}` } });
+      wm.open('browser', { args: { url: normalizeAddress(query) } });
     }
   });
 
   backdrop.addEventListener('pointerdown', (event) => {
     if (event.target === backdrop) close();
   });
+  backdrop.addEventListener('keydown', (event) => trapTabKey(backdrop.querySelector('.cmdk'), event));
 
   // The command-bar chord is a normal, rebindable shortcut now: it lives in
   // shared/shortcuts.js and newtab/keys.js dispatches it.

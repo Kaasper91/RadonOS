@@ -1,6 +1,6 @@
 import { loadSettings, getSettings, updateSettings } from '../../shared/settings.js';
 import { initTheme } from '../../shared/theme.js';
-import { paintIcons, toast, escapeHtml, relativeTime } from '../../shared/ui.js';
+import { paintIcons, toast, escapeHtml, relativeTime, emptyState } from '../../shared/ui.js';
 
 const $ = (selector) => document.querySelector(selector);
 let activeId = null;
@@ -15,8 +15,9 @@ function persist(next) {
 function paintList() {
   const list = $('#note-list');
   const items = [...notes()].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  $('#note-status').textContent = `${items.length} note${items.length === 1 ? '' : 's'}`;
   if (!items.length) {
-    list.innerHTML = '<div class="empty-hint">No notes yet. Create one with New note.</div>';
+    list.innerHTML = emptyState('edit', 'No notes yet', 'Create one with New note.');
     return;
   }
   list.innerHTML = items.map((note) => `
@@ -24,13 +25,19 @@ function paintList() {
       <strong>${escapeHtml(note.title || 'Untitled note')}</strong>
       <small>${escapeHtml(relativeTime(note.updatedAt || Date.now()))} · ${escapeHtml((note.body || '').slice(0, 40) || 'Empty')}</small>
     </button>`).join('');
-  $('#note-status').textContent = `${items.length} note${items.length === 1 ? '' : 's'}`;
 }
 
 function paintEditor() {
   const note = notes().find((item) => item.id === activeId);
   const title = $('#note-title');
   const body = $('#note-body');
+  const editor = $('#note-editor');
+  const empty = $('#note-empty');
+  const hasNote = !!note;
+  editor.hidden = !hasNote;
+  empty.hidden = hasNote;
+  $('#note-delete').disabled = !hasNote;
+  $('#note-desktop').disabled = !hasNote;
   if (!note) {
     title.value = '';
     body.value = '';
@@ -75,6 +82,7 @@ async function createNote() {
 }
 
 $('#note-new').addEventListener('click', createNote);
+$('#note-empty-new').addEventListener('click', createNote);
 $('#note-list').addEventListener('click', (event) => {
   const button = event.target.closest('[data-id]');
   if (!button) return;

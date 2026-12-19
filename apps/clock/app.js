@@ -27,6 +27,7 @@ function paint() {
   const use12 = getSettings().clock24 === false;
   $('#clock-format').textContent = use12 ? '12-hour' : '24-hour';
   const grid = $('#clock-grid');
+  $('#clock-status').textContent = `${cities().length} clock${cities().length === 1 ? '' : 's'}`;
   grid.innerHTML = cities().map((city) => {
     const time = new Intl.DateTimeFormat(undefined, {
       timeZone: city.zone, hour: '2-digit', minute: '2-digit', hour12: use12,
@@ -85,7 +86,7 @@ function resetStopwatch() {
   laps = [];
   cancelAnimationFrame(frame);
   $('#sw-toggle').textContent = 'Start';
-  $('#sw-laps').textContent = '';
+  $('#sw-laps').textContent = 'No laps yet';
   paintStopwatch();
 }
 

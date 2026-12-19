@@ -66,7 +66,7 @@ export const DEFAULT_SETTINGS = {
   userName: 'Radon User',
   weatherCity: 'Amsterdam',
   weatherUnit: 'c',
-  stickyNote: 'Double-click a desktop icon to launch an app.\nRight-click the desktop for more options.',
+  stickyNote: '',
   bookmarks: [
     { id: 'bm-photopea', title: 'Photopea', url: 'https://www.photopea.com' },
     { id: 'bm-excalidraw', title: 'Excalidraw', url: 'https://excalidraw.com' },

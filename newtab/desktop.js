@@ -3,6 +3,7 @@ import { icon } from '../shared/icons.js';
 import { getSettings, updateSettings, onSettingsChange } from '../shared/settings.js';
 import { showContextMenu, promptDialog, toast, escapeHtml, confirmDialog } from '../shared/ui.js';
 import { comboFor } from '../shared/shortcuts.js';
+import { looksLikeAddress, normalizeAddress, extractUrls } from '../shared/browserLinks.js';
 import { playClick } from '../shared/audio.js';
 import * as FS from '../shared/fs.js';
 
@@ -70,7 +71,6 @@ export function createDesktop({ wm }) {
           kind: 'shortcut',
           name: shortcut.name,
           icon: shortcut.icon || 'link',
-          color: '#64748b',
           url: shortcut.url,
           shortcut,
         };
@@ -356,24 +356,40 @@ export function createDesktop({ wm }) {
 
     const url = await promptDialog({
       title: 'Shortcut address',
-      label: 'URL',
+      label: 'Address',
       value: 'https://',
-      placeholder: 'https://example.com',
+      placeholder: 'example.com',
       confirmText: 'Create shortcut',
       iconName: 'globe',
-      validate: (value) => (/^https?:\/\/\S+\.\S+/i.test(value) ? null : 'Enter a full http(s) URL'),
+      validate: (value) => (looksLikeAddress(value) ? null : 'Enter an address like example.com'),
     });
     if (!url) return;
+    const normalized = normalizeAddress(url);
+    if (!normalized) return;
 
     const shortcuts = [...(getSettings().shortcuts || []), {
       id: crypto.randomUUID(),
       name,
-      url,
+      url: normalized,
       icon: 'link',
     }];
     await updateSettings({ shortcuts });
     render();
     toast('Shortcut created on the desktop', { type: 'success', title: name });
+  }
+
+  async function openWebsitePrompt() {
+    const value = await promptDialog({
+      title: 'Open website',
+      label: 'Address',
+      placeholder: 'example.com',
+      confirmText: 'Open in Browser',
+      iconName: 'globe',
+      validate: (input) => (looksLikeAddress(input) ? null : 'Enter an address like example.com'),
+    });
+    if (!value) return;
+    const url = normalizeAddress(value);
+    if (url) wm.open('browser', { args: { url } });
   }
 
   async function sortIcons() {
@@ -500,6 +516,7 @@ export function createDesktop({ wm }) {
   function showDesktopMenu(x, y) {
     showContextMenu([
       { label: 'Refresh', iconName: 'refresh', action: refresh },
+      { label: 'Open website in Browser…', iconName: 'globe', action: openWebsitePrompt },
       { label: 'New shortcut', iconName: 'plus', action: addShortcut },
       { label: 'New note', iconName: 'sticky', action: () => addNote() },
       ...(getSettings().hiddenIcons?.length ? [{ label: 'Restore app icons', iconName: 'rotate-ccw', action: restoreIcons }] : []),
@@ -577,41 +594,71 @@ export function createDesktop({ wm }) {
   }
 
   /* ----------------------------------------------------------- file drop */
+  function dragKind(event) {
+    const types = [...(event.dataTransfer?.types || [])];
+    if (types.includes('Files')) return 'files';
+    if (types.includes('text/uri-list') || types.includes('text/plain') || types.includes('text/html')) return 'link';
+    return '';
+  }
+
+  function dropLinkText(dataTransfer) {
+    if (!dataTransfer) return '';
+    const uri = dataTransfer.getData('text/uri-list') || '';
+    const plain = dataTransfer.getData('text/plain') || '';
+    if (uri || plain) return uri || plain;
+    const html = dataTransfer.getData('text/html') || '';
+    const match = html.match(/href\s*=\s*["']([^"']+)["']/i);
+    return match ? match[1] : html.replace(/<[^>]*>/g, ' ');
+  }
+
+  function clearDragState(depthRef) {
+    depthRef.value = 0;
+    document.body.classList.remove('file-drag', 'link-drag');
+  }
+
   function initFileDrop() {
-    let dragDepth = 0;
+    const dragDepth = { value: 0 };
     desktop.addEventListener('dragenter', (event) => {
-      if (!event.dataTransfer?.types?.includes('Files')) return;
-      dragDepth += 1;
-      document.body.classList.add('file-drag');
+      const kind = dragKind(event);
+      if (!kind) return;
+      dragDepth.value += 1;
+      document.body.classList.toggle('file-drag', kind === 'files');
+      document.body.classList.toggle('link-drag', kind === 'link');
     });
     desktop.addEventListener('dragover', (event) => {
-      if (event.dataTransfer?.types?.includes('Files')) {
-        event.preventDefault();
-        event.dataTransfer.dropEffect = 'copy';
-      }
+      const kind = dragKind(event);
+      if (!kind) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'copy';
     });
     desktop.addEventListener('dragleave', () => {
-      dragDepth = Math.max(0, dragDepth - 1);
-      if (!dragDepth) document.body.classList.remove('file-drag');
+      dragDepth.value = Math.max(0, dragDepth.value - 1);
+      if (!dragDepth.value) document.body.classList.remove('file-drag', 'link-drag');
     });
     desktop.addEventListener('drop', async (event) => {
       const files = [...(event.dataTransfer?.files || [])];
-      if (!files.length) return;
-      event.preventDefault();
-      dragDepth = 0;
-      document.body.classList.remove('file-drag');
-      const downloads = await FS.resolvePath('/Downloads');
-      if (!downloads) {
-        toast('Downloads folder is missing', { type: 'error' });
+      if (files.length) {
+        event.preventDefault();
+        clearDragState(dragDepth);
+        const downloads = await FS.resolvePath('/Downloads');
+        if (!downloads) {
+          toast('Downloads folder is missing', { type: 'error' });
+          return;
+        }
+        for (const file of files) {
+          await FS.writeBlob(downloads.id, file);
+        }
+        toast(`${files.length} file${files.length > 1 ? 's' : ''} saved to Downloads`, {
+          type: 'success',
+          title: 'Import complete',
+        });
         return;
       }
-      for (const file of files) {
-        await FS.writeBlob(downloads.id, file);
-      }
-      toast(`${files.length} file${files.length > 1 ? 's' : ''} saved to Downloads`, {
-        type: 'success',
-        title: 'Import complete',
-      });
+      const url = extractUrls(dropLinkText(event.dataTransfer))[0];
+      if (!url) return;
+      event.preventDefault();
+      clearDragState(dragDepth);
+      wm.open('browser', { args: { url } });
     });
   }
 
@@ -667,14 +714,23 @@ export function createDesktop({ wm }) {
 /** Full-screen hint while files are dragged over the desktop. */
 const style = document.createElement('style');
 style.textContent = `
-  body.file-drag .wallpaper-shade { box-shadow: inset 0 0 0 2px var(--accent); }
+  body.file-drag .wallpaper-shade, body.link-drag .wallpaper-shade { box-shadow: inset 0 0 0 2px var(--accent); }
+  body.link-drag .wallpaper-shade::after {
+    content: "Drop a link to open it in the Browser";
+    position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%);
+    padding: var(--sp-3) 20px; border-radius: var(--r-md);
+    background: var(--n-2);
+    border: 1px dashed var(--accent); color: var(--ink-1);
+    font-size: var(--fs-13); box-shadow: var(--shadow-2);
+    pointer-events: none;
+  }
   body.file-drag .wallpaper-shade::after {
     content: "Drop files to save them in Downloads";
     position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%);
-    padding: 14px 22px; border-radius: 12px;
-    background: color-mix(in srgb, var(--surface-solid) 92%, transparent);
-    border: 1px dashed var(--accent); color: var(--text);
-    font-size: 13px; box-shadow: var(--shadow-md); backdrop-filter: blur(12px);
+    padding: var(--sp-3) 20px; border-radius: var(--r-md);
+    background: var(--n-2);
+    border: 1px dashed var(--accent); color: var(--ink-1);
+    font-size: var(--fs-13); box-shadow: var(--shadow-2);
     pointer-events: none;
   }
 `;

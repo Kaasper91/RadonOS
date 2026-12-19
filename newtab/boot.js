@@ -65,13 +65,9 @@ async function boot() {
     fs: FS,
     settings: getSettings(),
     openApp: (appId, args = {}) => wm.open(appId, { args }),
+    openUrl: (url, options = {}) => wm.open('browser', { ...options, args: { ...(options.args || {}), url } }),
     command: (seed = '') => commandBar.open(seed),
     notify: (payload) => taskbar.notify(payload),
-    setChromeHidden: (hidden) => {
-      // A frame-blocked page runs in its own window: the bar would only give
-      // away that a second window is involved, so it steps aside with it.
-      document.documentElement.classList.toggle('chrome-hidden', !!hidden);
-    },
     showAbout: () => taskbar.showAbout(),
     updateSettings,
     resetSettings,
@@ -102,7 +98,7 @@ async function boot() {
   const app = params.get('app');
   if (app) {
     const args = {};
-    for (const key of ['url', 'path', 'section']) {
+    for (const key of ['url', 'path', 'section', 'library']) {
       const value = params.get(key);
       if (value) args[key] = value;
     }
@@ -110,6 +106,20 @@ async function boot() {
     try {
       history.replaceState(null, '', window.location.pathname);
     } catch { /* ignore */ }
+  } else {
+    const direct = params.get('url') || params.get('open');
+    const directPath = params.get('path');
+    if (direct) {
+      wm.open('browser', { args: { url: direct } });
+      try {
+        history.replaceState(null, '', window.location.pathname);
+      } catch { /* ignore */ }
+    } else if (directPath) {
+      wm.open('browser', { args: { path: directPath } });
+      try {
+        history.replaceState(null, '', window.location.pathname);
+      } catch { /* ignore */ }
+    }
   }
 
   // Boot splash is opt-in.
@@ -128,9 +138,9 @@ async function boot() {
   }));
   console.info(
     `%cRadonOS %cHalogen 1.0 %c· ${wm.list().length} window(s) · ${window.innerWidth}×${window.innerHeight}`,
-    'color:#7dd3fc;font-weight:700',
-    'color:#94a3b8',
-    'color:#64748b',
+    'color:#ececee;font-weight:600',
+    'color:#98989f',
+    'color:#6f6f78',
   );
 }
 
