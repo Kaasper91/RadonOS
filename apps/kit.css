@@ -152,7 +152,6 @@
   display: grid;
   place-items: center;
   border-radius: var(--r-sm);
-  border: 1px solid transparent;
   background: transparent;
   color: var(--ink-2);
   font: inherit;
@@ -165,8 +164,9 @@
 .cal-day:active { background: var(--n-5); }
 .cal-day:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .cal-day.out { color: var(--ink-3); }
-.cal-day.today { border-color: var(--n-control); color: var(--ink-1); font-weight: 600; }
-.cal-day.selected { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.cal-day.today { background: var(--n-4); color: var(--ink-1); font-weight: 600; }
+.cal-day.today:hover { background: var(--n-5); }
+.cal-day.selected { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
 .cal-day.selected:hover { background: var(--accent-hover); color: var(--accent-ink); }
 .cal-day.has-note::after {
   content: "";
@@ -191,7 +191,6 @@
 /* ---------------------------------------------------------------- notes */
 .note-item {
   text-align: left;
-  border: 1px solid transparent;
   border-radius: var(--r-sm);
   background: transparent;
   color: var(--ink-1);
@@ -205,7 +204,7 @@
 .note-item:hover { background: var(--n-4); }
 .note-item:active { background: var(--n-5); }
 .note-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.note-item.active { background: var(--n-4); border-color: var(--n-line-strong); }
+.note-item.active { background: var(--accent-soft); }
 .note-item strong { font-size: var(--fs-12); font-weight: 500; }
 .note-item small { font-size: var(--fs-11); color: var(--ink-3); }
 

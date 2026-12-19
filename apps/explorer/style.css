@@ -23,7 +23,6 @@
   padding: var(--sp-2);
   border-radius: var(--r-md);
   background: var(--n-2);
-  border: 1px solid var(--n-line);
 }
 .preview-frame img { max-width: 100%; max-height: 44vh; border-radius: var(--r-sm); }
 

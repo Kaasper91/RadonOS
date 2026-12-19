@@ -342,7 +342,6 @@ img, svg { display: block; }
   height: 20px;
   padding: 0 var(--sp-1);
   border-radius: var(--r-sm);
-  border: 1px solid var(--n-line);
   background: var(--n-4);
   font-family: var(--font);
   font-size: var(--fs-11);
@@ -399,7 +398,6 @@ img, svg { display: block; }
   display: grid;
   place-items: center;
   border-radius: var(--r-md);
-  border: 1px solid var(--n-line);
   background: var(--n-3);
   color: var(--ink-3);
   margin-bottom: var(--sp-1);
@@ -475,7 +473,6 @@ img, svg { display: block; }
   place-items: center;
   background: var(--n-3);
   color: var(--ink-2);
-  border: 1px solid var(--n-line);
   flex: none;
 }
 
@@ -609,14 +606,13 @@ img, svg { display: block; }
   gap: var(--sp-2);
   padding: var(--sp-2) var(--sp-3);
   border-radius: var(--r-md);
-  border: 1px solid var(--n-line);
   background: var(--n-3);
   color: var(--ink-2);
   font-size: var(--fs-12);
 }
 
-.ros-alert.warn { border-color: color-mix(in srgb, var(--warn) 34%, transparent); color: var(--warn); }
-.ros-alert.bad { border-color: color-mix(in srgb, var(--bad) 34%, transparent); color: var(--bad); }
+.ros-alert.warn { color: var(--warn); }
+.ros-alert.bad { color: var(--bad); }
 
 /* -------------------------------------------------------------- motion */
 @keyframes ros-fade { from { opacity: 0; } }

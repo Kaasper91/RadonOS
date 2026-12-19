@@ -322,7 +322,6 @@
   place-items: center;
   color: var(--ink-1);
   background: var(--n-3);
-  border: 1px solid var(--n-line);
   border-radius: var(--r-md);
 }
 
@@ -423,7 +422,6 @@
   width: 32px;
   height: 32px;
   border-radius: var(--r-md);
-  border: 1px solid var(--n-line-strong);
   display: grid;
   place-items: center;
   color: #fff;
