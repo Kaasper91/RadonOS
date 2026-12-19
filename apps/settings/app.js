@@ -4,8 +4,8 @@ import { getSettings, loadSettings, updateSettings, resetSettings, replaceSettin
 import { initTheme, applyWallpaper, WALLPAPERS, ACCENTS, PALETTES, DEFAULT_GLASS, GLASS_LIMITS } from '../../shared/theme.js';
 import { hasPassword, lockSettings, setPassword, clearPassword } from '../../shared/lock.js';
 import {
-  SHORTCUT_ACTIONS, SHORTCUT_GROUPS, comboFromEvent, describe, getKeys,
-  setKey, resetKey, resetKeys, conflictingAction,
+  SHORTCUT_ACTIONS, SHORTCUT_GROUPS, LOCAL_KEYS, comboFromEvent, comboLabel, describe, reservedReason,
+  getKeys, setKey, resetKey, resetKeys, conflictingAction,
 } from '../../shared/shortcuts.js';
 import { idb } from '../../shared/idb.js';
 import * as FS from '../../shared/fs.js';
@@ -126,7 +126,7 @@ const CATEGORIES = [
     title: 'Keyboard',
     sub: 'Rebind every shortcut',
     icon: 'terminal',
-    blurb: 'Every RadonOS shortcut in one list. Defaults avoid chords that browsers or the operating system take first, so they actually arrive; click a binding and press the combination you want instead.',
+    blurb: 'Every RadonOS shortcut in one list. Defaults share one Alt+Shift chord with a letter that fits the action — Alt+Shift+F for Files, Alt+Shift+W for the Browser, Alt+Shift+X to close a window. Chords owned by the browser or the operating system are refused, so whatever you bind here actually arrives.',
     items: [
       {
         id: 'shortcuts',
@@ -1235,17 +1235,17 @@ async function renderAboutOverview(root) {
 }
 
 function renderShortcuts(root) {
-  const keys = getKeys();
   root.innerHTML = group({
     title: 'Keyboard shortcuts',
     sub: 'Current bindings — change them in the Keyboard category',
     iconName: 'terminal',
     body: `
       <dl class="kv-table">
-        ${SHORTCUT_ACTIONS.map((action) => `<dt>${escapeHtml(action.label)}</dt><dd><span class="ros-kbd">${escapeHtml(describe(keys[action.id]) || 'Unbound')}</span></dd>`).join('')}
+        ${SHORTCUT_ACTIONS.map((action) => `<dt>${escapeHtml(action.label)}</dt><dd><span class="ros-kbd">${escapeHtml(comboLabel(action.id))}</span></dd>`).join('')}
+        ${LOCAL_KEYS.map((item) => `<dt>${escapeHtml(item.label)}</dt><dd><span class="ros-kbd">${escapeHtml(item.keys)}</span></dd>`).join('')}
         <dt>Maximize / restore</dt><dd>Double-click a window title bar</dd>
         <dt>Snap window</dt><dd>Drag a title bar to the left, right or top edge</dd>
-        <dt>Notepad save</dt><dd><span class="ros-kbd">Ctrl</span>+<span class="ros-kbd">S</span> (inside Notepad)</dd>
+        <dt>Text fields and Terminal</dt><dd>Plain typing is never a shortcut</dd>
       </dl>`,
   });
 
@@ -1259,17 +1259,14 @@ function renderKeyboardShortcuts(root) {
   const keys = getKeys();
   let capturing = null;
 
-  const chipLabel = (action) => {
-    if (action.id === 'layout.quadrant') return `${describe(keys[action.id])}+1…4`;
-    if (action.id === 'browser.tab') return `${describe(keys[action.id])}+1…9`;
-    return keys[action.id] ? describe(keys[action.id]) : 'Unbound';
-  };
+  const chipLabel = (action) => comboLabel(action.id);
 
   root.innerHTML = `
     <div class="setting-hint" style="margin:2px 2px 12px">
-      Click a binding and press the combination you want. Use <kbd>Backspace</kbd> to unbind and <kbd>Esc</kbd> to cancel.
-      Defaults are <kbd>Alt</kbd>+<kbd>Shift</kbd> chords on purpose: browsers and the operating system claim the
-      Ctrl, Alt and Windows chords first, so those never reach RadonOS.
+      Click a binding and press the combination you want. Use <kbd>Backspace</kbd> to unbind and <kbd>Esc</kbd> to cancel.<br>
+      Defaults share one <kbd>Alt</kbd>+<kbd>Shift</kbd> chord with a letter that fits the action (F Files, W Browser, X close, …).
+      Ctrl, Alt on its own, the function keys and the Windows key belong to the browser or the system and are refused here.<br>
+      On a Mac, <kbd>Alt</kbd> is <kbd>Option</kbd>; while a text field has focus the shortcuts wait.
     </div>
     ${SHORTCUT_GROUPS.map((groupMeta) => group({
     title: groupMeta.label,
@@ -1326,23 +1323,33 @@ function renderKeyboardShortcuts(root) {
       return;
     }
     if (event.key === 'Backspace' || event.key === 'Delete') {
-      await resetKey(actionId);
+      await setKey(actionId, '');
       capturing = null;
       render();
+      toast('Shortcut unbound', { type: 'info', iconName: 'rotate-ccw' });
       return;
     }
     const combo = comboFromEvent(event);
-    if (!combo) return;
-    if (!/(Ctrl|Alt|Shift|Meta)\+/.test(combo)) {
-      toast('Add Ctrl, Alt, Shift or Cmd — a bare key would fire while typing', { type: 'error' });
+    if (!combo) {
+      if (!['Control', 'Alt', 'Shift', 'Meta'].includes(event.key)) {
+        toast('Hold Alt, Ctrl or Cmd with another key — a bare key would fire while typing', { type: 'error' });
+      }
+      return;
+    }
+    const reason = reservedReason(combo);
+    if (reason) {
+      toast(`${describe(combo)}: ${reason}`, { type: 'error', title: 'Pick another combination' });
       return;
     }
     const conflict = conflictingAction(actionId, combo);
+    if (conflict) {
+      toast(`${describe(combo)} is already used by “${conflict.label}”. Pick another combination.`, { type: 'error', title: 'Already in use' });
+      return;
+    }
     await setKey(actionId, combo);
     capturing = null;
     render();
-    if (conflict) toast(`${describe(combo)} was already used by “${conflict.label}”`, { type: 'error', title: 'Also bound' });
-    else toast(`Bound to ${describe(combo)}`, { type: 'success', iconName: 'check-circle' });
+    toast(`Bound to ${describe(combo)}`, { type: 'success', iconName: 'check-circle' });
   };
   root.addEventListener('keydown', keyListener, true);
 }

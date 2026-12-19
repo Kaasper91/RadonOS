@@ -973,6 +973,17 @@ function applyCompletion(matches, base, tokens = null) {
 
 /* ----------------------------------------------------------------- wiring */
 input.addEventListener('keydown', async (event) => {
+  // Alt+Shift chords belong to the shell shortcuts; keep typing untouched.
+  if (event.altKey || event.metaKey) return;
+  if (event.ctrlKey) {
+    if (event.key.toLowerCase() === 'c') {
+      event.preventDefault();
+      print(`<span class="term-echo"><span class="sigil">$</span> ${escape(input.value)}^C</span>`);
+      input.value = '';
+    }
+    return;
+  }
+  if (event.isComposing) return;
   if (event.key === 'Enter') {
     event.preventDefault();
     if (!state.busy) await submit();
@@ -995,16 +1006,6 @@ input.addEventListener('keydown', async (event) => {
     state.historyIndex = Math.min(state.history.length, state.historyIndex + 1);
     input.value = state.history[state.historyIndex] || '';
     return;
-  }
-  if (event.ctrlKey && event.key.toLowerCase() === 'l') {
-    event.preventDefault();
-    output.innerHTML = '';
-    return;
-  }
-  if (event.ctrlKey && event.key.toLowerCase() === 'c') {
-    event.preventDefault();
-    print(`<span class="term-echo"><span class="sigil">$</span> ${escape(input.value)}^C</span>`);
-    input.value = '';
   }
 });
 

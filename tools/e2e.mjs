@@ -451,7 +451,7 @@ const SCENARIOS = [
     assert(report) {
       return [
         [report.open, 'start menu opened'],
-        [report.apps === 6, `${report.apps} pinned apps`],
+        [report.apps === 12, `${report.apps} apps in the start menu`],
         [report.appResults.includes('Terminal'), `app search: ${report.appResults.join(', ')}`],
         [report.fileResults.some((title) => /welcome/i.test(title)), `file search: ${report.fileResults.join(', ')}`],
         [report.actionResults.length > 0, `action search: ${report.actionResults.join(', ')}`],
@@ -770,6 +770,170 @@ const SCENARIOS = [
     },
   },
   {
+    name: 'Keyboard shortcuts: Alt+Shift apps, windows, overview and typing',
+    script: `(async () => {
+      const sheet = await import('/shared/shortcuts.js');
+      const wm = window.RadonOS.wm;
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+      const mods = { altKey: true, shiftKey: true };
+      const press = (target, init) => target.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }));
+      const closeAll = async () => { for (const win of wm.list()) wm.close(win.id); await sleep(200); };
+
+      const defaults = sheet.defaultKeys();
+      const combos = Object.values(defaults);
+      const uniqueDefaults = new Set(combos).size === combos.length;
+      const everyAltShift = combos.every((combo) => combo.startsWith('Alt+Shift+'));
+      const reserved = combos.filter((combo) => sheet.reservedReason(combo));
+      const shouldRefuse = ['Ctrl+W', 'Ctrl+Shift+T', 'Ctrl+Tab', 'Alt+Tab', 'Alt+F4', 'Alt+Shift+T', 'Meta+K', 'F5', 'Ctrl+Alt+X'];
+      const missedRefusals = shouldRefuse.filter((combo) => !sheet.reservedReason(combo));
+      const allowsSafe = sheet.reservedReason('Alt+Shift+F') === '' && sheet.reservedReason('Alt+Shift+?') === '';
+      const rangeConflict = sheet.conflictingAction('system.theme', 'Alt+Shift+2')?.id === 'layout.quadrant';
+      const digit2Match = sheet.comboMatchesAction('layout.quadrant', new KeyboardEvent('keydown', { key: '@', code: 'Digit2', altKey: true, shiftKey: true }));
+
+      await closeAll();
+      press(document, { key: 'F', code: 'KeyF', ...mods });
+      await sleep(700);
+      const filesWin = wm.list().find((win) => win.appId === 'explorer');
+
+      // App shortcut while another app has focus (Notepad = Alt+Shift+E)
+      press(document, { key: 'E', code: 'KeyE', ...mods });
+      await sleep(700);
+      const notepadWin = wm.list().find((win) => win.appId === 'notepad');
+      const twoApps = !!filesWin && !!notepadWin && wm.list().length === 2;
+
+      // Window actions on the focused window
+      wm.focus(filesWin.id);
+      await sleep(100);
+      press(document, { key: 'ArrowUp', code: 'ArrowUp', ...mods });
+      await sleep(120);
+      const maximized = !!wm.windows.get(filesWin.id)?.maximized;
+      press(document, { key: 'ArrowUp', code: 'ArrowUp', ...mods });
+      await sleep(120);
+      const restored = !wm.windows.get(filesWin.id)?.maximized;
+      press(document, { key: 'ArrowRight', code: 'ArrowRight', ...mods });
+      await sleep(150);
+      const snappedRight = wm.windows.get(filesWin.id)?.snapped === 'right';
+      const cycleBefore = wm.activeId;
+      press(document, { key: String.fromCharCode(96), code: 'Backquote', ...mods });
+      await sleep(150);
+      const cycleAfter = wm.activeId;
+      const cycled = cycleBefore !== cycleAfter;
+      const beforeClose = wm.list().length;
+      press(document, { key: 'X', code: 'KeyX', ...mods });
+      await sleep(200);
+      const closedByKey = wm.list().length === beforeClose - 1;
+
+      // Theme, shortcut card, start menu and control center
+      const themeBefore = document.documentElement.dataset.theme;
+      press(document, { key: 'V', code: 'KeyV', ...mods });
+      await sleep(550);
+      const themeAfter = document.documentElement.dataset.theme;
+      press(document, { key: 'V', code: 'KeyV', ...mods });
+      await sleep(450);
+
+      press(document, { key: '?', code: 'Slash', ...mods });
+      await sleep(150);
+      const overview = document.querySelector('#shortcut-overview');
+      const overviewOpen = !!overview && !overview.hidden;
+      const overviewRows = overview ? overview.querySelectorAll('.shortcut-row').length : 0;
+      press(document, { key: 'Escape', code: 'Escape' });
+      await sleep(100);
+      const overviewClosed = !!overview && overview.hidden;
+
+      press(document, { key: 'Home', code: 'Home', ...mods });
+      await sleep(150);
+      const startOpen = !document.querySelector('#start-menu').hidden;
+      press(document, { key: 'Home', code: 'Home', ...mods });
+      await sleep(150);
+      const startClosed = document.querySelector('#start-menu').hidden;
+
+      press(document, { key: 'q', code: 'KeyQ', ...mods });
+      await sleep(150);
+      const controlOpen = !document.querySelector('#control-center').hidden;
+      press(document, { key: 'q', code: 'KeyQ', ...mods });
+      await sleep(150);
+      const controlClosed = document.querySelector('#control-center').hidden;
+
+      const themeHint = document.querySelector('#tray-theme').title;
+      const startHint = document.querySelector('#start-button').title;
+
+      // Lock screen swallows shortcuts while locked, and unlocks again
+      press(document, { key: 'l', code: 'KeyL', ...mods });
+      await sleep(200);
+      const lock = document.querySelector('#lock-screen');
+      const locked = !!lock && !lock.hidden;
+      if (locked) document.querySelector('#lock-unlock').click();
+      await sleep(450);
+      const unlocked = !!lock && lock.hidden;
+
+      // Browser app shortcuts run inside its iframe document
+      await closeAll();
+      press(document, { key: 'w', code: 'KeyW', ...mods });
+      await sleep(1100);
+      const browserWin = wm.list().find((win) => win.appId === 'browser');
+      const browserReport = { tabsStart: 0, tabNew: 0, tabClose: 0, tabNext: false, addressFocused: false, plainTypingStayed: false };
+      const bdoc = browserWin?.iframe?.contentDocument;
+      if (bdoc) {
+        const bpress = (key, code) => bdoc.dispatchEvent(new KeyboardEvent('keydown', { key, code, altKey: true, shiftKey: true, bubbles: true, cancelable: true }));
+        const tabCount = () => bdoc.querySelectorAll('#tab-strip .tab').length;
+        browserReport.tabsStart = tabCount();
+        bpress('=', 'Equal');
+        await sleep(150);
+        browserReport.tabNew = tabCount();
+        bpress(']', 'BracketRight');
+        await sleep(150);
+        const activeAfterNext = bdoc.querySelector('#tab-strip .tab.active')?.dataset.tab;
+        bpress('[', 'BracketLeft');
+        await sleep(150);
+        const activeAfterPrev = bdoc.querySelector('#tab-strip .tab.active')?.dataset.tab;
+        browserReport.tabNext = activeAfterNext !== activeAfterPrev;
+        bpress('u', 'KeyU');
+        await sleep(100);
+        browserReport.addressFocused = bdoc.activeElement === bdoc.querySelector('#address');
+        bpress('_', 'Minus');
+        await sleep(150);
+        browserReport.tabClose = tabCount();
+
+        // Plain typing in the address field must not fire a shortcut
+        const addr = bdoc.querySelector('#address');
+        addr.focus();
+        const countBefore = wm.list().length;
+        addr.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', code: 'KeyF', bubbles: true, cancelable: true }));
+        await sleep(100);
+        browserReport.plainTypingStayed = !!overview?.hidden && wm.list().length === countBefore;
+      }
+
+      await closeAll();
+      return {
+        uniqueDefaults, everyAltShift, reserved, twoApps, maximized, restored, snappedRight, cycled, closedByKey,
+        themeToggled: themeBefore !== themeAfter, overviewOpen, overviewRows, expectedRows: sheet.SHORTCUT_ACTIONS.length + sheet.LOCAL_KEYS.length,
+        overviewClosed, startOpen, startClosed, controlOpen, controlClosed, themeHint, startHint, locked, unlocked, browserReport,
+        missedRefusals, allowsSafe, rangeConflict, digit2Match,
+      };
+    })()`,
+    assert(report) {
+      const b = report.browserReport;
+      return [
+        [report.uniqueDefaults && report.everyAltShift, 'every default is a unique Alt+Shift chord'],
+        [report.reserved.length === 0, 'no default uses a browser- or system-reserved key'],
+        [report.missedRefusals.length === 0 && report.allowsSafe, `reserved combos refused, free ones allowed${report.missedRefusals.length ? ` (missed ${report.missedRefusals.join(', ')})` : ''}`],
+        [report.rangeConflict && report.digit2Match, 'quadrant range 1-4 matches and conflicts correctly'],
+        [report.twoApps, 'Alt+Shift+F and Alt+Shift+E opened Files and Notepad'],
+        [report.maximized && report.restored, 'Alt+Shift+Up maximized and restored the window'],
+        [report.snappedRight, 'Alt+Shift+Right snapped the window right'],
+        [report.cycled, 'Alt+Shift+backtick cycled the focused window'],
+        [report.closedByKey, 'Alt+Shift+X closed the focused window'],
+        [report.themeToggled, 'Alt+Shift+V switched the theme'],
+        [report.overviewOpen && report.overviewRows === report.expectedRows && report.overviewClosed, 'Alt+Shift+? opened the card with every binding and Esc closed it'],
+        [report.startOpen && report.startClosed, 'Alt+Shift+Home toggled the start menu'],
+        [report.controlOpen && report.controlClosed, 'Alt+Shift+Q toggled the control center'],
+        [report.themeHint.includes('Alt+Shift+V') && report.startHint.includes('Alt+Shift+Home'), 'tooltips carry the bound shortcut'],
+        [report.locked && report.unlocked, 'Alt+Shift+L locked and the lock screen unlocked'],
+        [b.tabsStart === 1 && b.tabNew === 2 && b.tabClose === 1 && b.tabNext && b.addressFocused && b.plainTypingStayed, 'browser shortcuts and plain typing inside its field'],
+      ];
+    },
+  },
+  {
     name: 'Control center: palette, dock position, glass blur',
     script: `(async () => {
       document.querySelector('#tray-control').click();
@@ -799,7 +963,7 @@ const SCENARIOS = [
       const persisted = { dock: stored.dock, palette: stored.palette, blur: stored.glass && stored.glass.blur };
 
       // Restore the defaults so later scenarios see the stock desktop.
-      panel.querySelector('[data-seg="dock"][data-value="bottom"]').click();
+      panel.querySelector('[data-seg="dock"][data-value="top"]').click();
       await new Promise((r) => setTimeout(r, 250));
       panel.querySelector('[data-palette="midnight"]').click();
       await new Promise((r) => setTimeout(r, 300));

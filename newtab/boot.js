@@ -1,4 +1,5 @@
-import { getSettings, loadSettings, updateSettings, resetSettings } from '../shared/settings.js';
+import { getSettings, loadSettings, updateSettings, resetSettings, onSettingsChange } from '../shared/settings.js';
+import { paintShortcutHints } from '../shared/shortcuts.js';
 import { hasPassword, lockSettings } from '../shared/lock.js';
 import { initTheme } from '../shared/theme.js';
 import { WindowManager } from './windowManager.js';
@@ -9,6 +10,7 @@ import { createCommandBar } from './commandBar.js';
 import { createDock } from './dock.js';
 import { createShellKeys } from './keys.js';
 import { createControlCenter } from './controlCenter.js';
+import { createShortcutHelp } from './shortcutHelp.js';
 import { icon } from '../shared/icons.js';
 import * as FS from '../shared/fs.js';
 
@@ -28,16 +30,23 @@ async function boot() {
   const desktop = createDesktop({ wm });
   const widgets = createWidgets({ wm });
 
-  // Quick settings and the Super+Space palette are peers of the taskbar:
-  // they read the same settings store and open the same window manager.
+  // Quick settings, the command bar and the shortcut card are peers of the
+  // taskbar: they read the same settings store and open the same window manager.
   const controlCenter = createControlCenter({ wm });
   const commandBar = createCommandBar({ wm, taskbar, desktop, controlCenter });
+  const shortcutHelp = createShortcutHelp({ taskbar, commandBar, controlCenter });
+  commandBar.setOverlayCloser?.(() => shortcutHelp.close());
   const dock = createDock({ wm });
 
   // One dispatcher for desktop keys and app-window keys alike.
-  const shellKeys = createShellKeys({ wm, taskbar, commandBar, controlCenter });
+  const shellKeys = createShellKeys({ wm, taskbar, commandBar, controlCenter, shortcutHelp });
   wm.keyHandler = (event) => shellKeys.handle(event);
   document.addEventListener('keydown', (event) => shellKeys.handle(event), true);
+  paintShortcutHints(document);
+  void onSettingsChange(() => {
+    paintShortcutHints(document);
+    shortcutHelp.refresh();
+  });
 
   window.RadonOS = {
     version: '1.0.0',
@@ -48,8 +57,11 @@ async function boot() {
     widgets,
     controlCenter,
     commandBar,
+    shortcutHelp,
     dock,
     shortcuts: shellKeys,
+    toggleShortcuts: () => shortcutHelp.toggle(),
+    showShortcuts: () => shortcutHelp.open(),
     fs: FS,
     settings: getSettings(),
     openApp: (appId, args = {}) => wm.open(appId, { args }),

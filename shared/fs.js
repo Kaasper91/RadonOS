@@ -86,19 +86,49 @@ Nothing leaves your machine. No accounts, no servers, no tracking.
 const CHEATSHEET = `RadonOS quick reference
 ========================
 
-Window controls
+Every shortcut uses Alt+Shift (Option+Shift on a Mac)
+  Alt+Shift+?              Keyboard shortcut card
+  Alt+Shift+K              Command bar / search
+  Alt+Shift+Home           Applications menu
+
+Applications
+  Alt+Shift+F              Files        Alt+Shift+E   Notepad
+  Alt+Shift+Enter          Terminal     Alt+Shift+W   Browser
+  Alt+Shift+M              Media        Alt+Shift+C   Calculator
+  Alt+Shift+Y              Calendar     Alt+Shift+O   Clock
+  Alt+Shift+J              Notes        Alt+Shift+P   System Monitor
+  Alt+Shift+H              Help         Alt+Shift+S   Settings
+
+Windows
   Double-click title bar   Maximize / restore
   Drag title bar to edge   Snap to half screen
   Drag title bar to top    Maximize
-  Alt+W                    Close focused window
-  Alt+M                    Minimize focused window
-  Alt+Tab                  Cycle windows
+  Alt+Shift+X              Close focused window
+  Alt+Shift+Down           Minimize focused window
+  Alt+Shift+Up             Maximize / restore
+  Alt+Shift+\`              Cycle windows
+  Alt+Shift+Left / Right   Snap left / right half
+  Alt+Shift+1 ... 4        Snap to a quadrant
+  Alt+Shift+5              Centre window
+  Alt+Shift+G              Cycle tiling layouts
   Esc                      Close menus
 
 Desktop
   Double-click icon        Launch app
   Right-click desktop      Context menu
   Drag icon                Reorder + auto-snap
+  Alt+Shift+V              Toggle light / dark theme
+  Alt+Shift+Q              Control center
+  Alt+Shift+D              Show desktop
+  Alt+Shift+L              Lock screen
+
+Browser app
+  Alt+Shift+=              New tab
+  Alt+Shift+-              Close tab
+  Alt+Shift+[ / ]          Previous / next tab
+  Alt+Shift+U              Focus address bar
+  Alt+Shift+R              Reload page
+  Alt+Shift+, / .          Back / forward
 
 Terminal
   help                     List every command

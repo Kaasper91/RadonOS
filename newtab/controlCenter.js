@@ -19,6 +19,7 @@ import { getSettings, updateSettings } from '../shared/settings.js';
 import { PALETTES, DEFAULT_GLASS, GLASS_LIMITS, applyAppearance } from '../shared/theme.js';
 import { icon } from '../shared/icons.js';
 import { escapeHtml } from '../shared/ui.js';
+import { comboFor } from '../shared/shortcuts.js';
 import { setVolume, playClick } from '../shared/audio.js';
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
@@ -159,7 +160,7 @@ export function createControlCenter({ wm }) {
       <footer class="cc-foot">
         <button class="ros-btn sm" id="cc-settings">${icon('settings', { size: 14 })} All settings</button>
         <span class="ros-spacer"></span>
-        <span class="cc-foot-hint">Super + Space for search</span>
+        <span class="cc-foot-hint">${escapeHtml(comboFor('system.command'))} for search</span>
       </footer>`;
 
     wire();
@@ -270,6 +271,9 @@ export function createControlCenter({ wm }) {
     panel.classList.remove('closing');
     trigger?.setAttribute('aria-expanded', 'true');
     trigger?.classList.add('open');
+    // Pull keyboard focus out of an app iframe so Esc closes the panel even
+    // when it was opened with Alt+Shift+Q while typing in an app.
+    panel.querySelector('#cc-close')?.focus({ preventScroll: true });
     setTimeout(() => {
       if (!isOpen()) return;
       document.addEventListener('pointerdown', onOutside, true);

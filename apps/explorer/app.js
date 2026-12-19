@@ -572,21 +572,26 @@ panel.addEventListener('drop', async (event) => {
 });
 
 document.addEventListener('keydown', async (event) => {
+  // Alt+Shift chords (including Alt+Shift+Enter for Terminal) belong to the shell.
+  if (event.altKey) return;
   const typing = event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement;
-  if (event.key === 'Delete' && !typing && state.selection.size) {
-    await trashSelection(selectedNodes()[0]);
-  }
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a' && !typing) {
     event.preventDefault();
     state.selection = new Set(state.nodes.map((node) => node.id));
     void renderList();
     void renderStatus();
+    return;
   }
-  if (event.key === 'Enter' && !typing && state.selection.size) {
+  if (event.ctrlKey || event.metaKey) return;
+  if (typing) return;
+  if (event.key === 'Delete' && state.selection.size) {
+    await trashSelection(selectedNodes()[0]);
+  }
+  if (event.key === 'Enter' && state.selection.size) {
     const node = selectedNodes()[0];
     if (node) await openNode(node);
   }
-  if (event.key === 'Backspace' && !typing) {
+  if (event.key === 'Backspace') {
     event.preventDefault();
     await goUp();
   }

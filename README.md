@@ -40,14 +40,14 @@ desktop, published as a static app on GitHub Pages (see [Hosted version](#hosted
 | **Window manager** | Floating windows with drag, 8-way resize, maximise/restore (double-click the title bar), edge snapping (left/right/top), **tiling layouts** (halves, quadrants, thirds, centred) via API, commands and `Alt`+`Shift` shortcuts, minimise with animation, z-order focus, keyboard cycling, per-app minimum sizes, and session restore after a reload. |
 | **Top panel** | Applications menu, search, the dock with running-app indicators, show-desktop strip, system tray (performance popover, volume with Web Audio master gain, Battery API status, theme toggle, notification centre) and a live clock with a month calendar. |
 | **Start menu** | Pinned app grid plus a unified search over apps, actions, **files in the virtual file system** and your real browser tabs (extension mode). Footer with user, settings, about, lock and restart. |
-| **Command bar** | `Super`+`Space` (or `Ctrl`/`Cmd`+`K`, or just `>`) opens a spotlight that searches open windows, apps, 16 system commands, files and the web in one ranked list — fuzzy matching, grouped results, `↑`/`↓`/`Tab`/`↵`, single-key execution. |
+| **Command bar** | `Alt`+`Shift`+`K` (or just `>` on the desktop) opens a spotlight that searches open windows, apps, 17 system commands, files and the web in one ranked list — fuzzy matching, grouped results, `↑`/`↓`/`Tab`/`↵`, single-key execution. |
 | **Control center** | Quick settings from the tray: brightness (overlay, not a filter), glass blur + saturation, master volume, theme and palette, dock placement/alignment, reduce motion, clock options. Sliders preview live and persist once per gesture. |
 | **Widgets** | Live weather (Open-Meteo with offline demo fallback), autosaving sticky note, bookmark list with in-place add/remove, and a measured session footer (window count, local data size). |
 | **Files** | Sidebar quick access, breadcrumbs, back/forward/up history, list + grid views, recursive search, new folder/file, uploads, drag-and-drop import, image preview, download (Blob out to disk), rename, duplicate, properties, multi-select, trash, restore and empty-trash. |
-| **Notepad** | Opens and saves into the virtual file system, save-as, download, open-by-search dialog, word wrap and font toggles, live char/word/line counts, `Ctrl+S`/`Ctrl+O`/`Ctrl+N`, "show in Files". |
-| **Terminal** | 27 built-in commands over the *real* file system with quoting, `>` redirection, tab completion, history, `Ctrl+L`/`Ctrl+C`: `ls -l`, `cat`, `mkdir`, `touch`, `rm`, `mv`, `cp`, `open`, `theme`, `wallpaper`, `notify`, `calc`, `df`, `mem`, `uname`, `vfs` (ls/cat/write/rm/du/find/dotfiles), `radonpkg`, `neofetch`, `tabs`, `exit`. Installed packages extend the command table live. |
+| **Notepad** | Opens and saves into the virtual file system, save-as, download, open-by-search dialog, word wrap and font toggles, live char/word/line counts, toolbar New / Open / Save buttons, "show in Files". |
+| **Terminal** | 27 built-in commands over the *real* file system with quoting, `>` redirection, tab completion, history, `Ctrl+C` to cancel the current line: `ls -l`, `cat`, `mkdir`, `touch`, `rm`, `mv`, `cp`, `open`, `theme`, `wallpaper`, `notify`, `calc`, `df`, `mem`, `uname`, `vfs` (ls/cat/write/rm/du/find/dotfiles), `radonpkg`, `neofetch`, `tabs`, `exit`. Installed packages extend the command table live. |
 | **radonpkg** | A real (offline) package manager: `radonpkg search|install|remove|list|info` installs six CLI tools (`json`, `base64`, `uuid`, `hash`, `sysmon`, `tidy`), writes a manifest to `/System/Packages`, and retires the command again on removal. |
-| **Browser** | Tabs, each with its own frame and history, so switching never reloads a page and `Alt`+`T` / `Alt`+`W` add and close them; address bar with search fallback, per-tab back/forward, quick-link home screen, bookmark saving, and real embedding for frame-blocking sites: in the extension a `declarativeNetRequest` rule drops `X-Frame-Options` / CSP `frame-ancestors` from frames RadonOS itself opened (`shared/framePolicy.js`), so Google, YouTube or GitHub load in the window; where those headers cannot be stripped, a **linked browser window** takes over at the RadonOS window's size and position, the RadonOS window steps out of the desktop while that page is elsewhere and comes back when the site window closes (`shared/embedWindow.js`). |
+| **Browser** | Tabs, each with its own frame and history, so switching never reloads a page and `Alt`+`Shift`+`=` / `-` add and close them while `[` / `]` step between them; address bar with search fallback, per-tab back/forward, quick-link home screen, bookmark saving, and real embedding for frame-blocking sites: in the extension a `declarativeNetRequest` rule drops `X-Frame-Options` / CSP `frame-ancestors` from frames RadonOS itself opened (`shared/framePolicy.js`), so Google, YouTube or GitHub load in the window; where those headers cannot be stripped, a **linked browser window** takes over at the RadonOS window's size and position, the RadonOS window steps out of the desktop while that page is elsewhere and comes back when the site window closes (`shared/embedWindow.js`). |
 | **Media** | Playlist from `/Music` and `/Videos`, audio player with a canvas visualiser (Web Audio analyser, synthesised fallback for CORS-restricted streams), video element, stream URLs, YouTube embeds, shuffle/repeat/volume/seek. Repeat cycles off → playlist → this song, and the button switches to a `1` glyph (`repeat-one`) while it loops one track. |
 | **Shell** | A flat top panel, Linux-style: Applications menu and search on the left, the dock (pinned apps plus whatever runs, with running and active indicators) in the middle, and the tray, monospace clock and show-desktop button on the right. Dark window headerbars, monochrome app glyphs and draggable sticky notes that live on the wallpaper. |
 | **Apps** | Twelve apps in total: Files, Browser, Terminal, Notepad, Media and Settings plus **Calculator** (own expression parser, CSP-safe), **Clock** (world clocks + stopwatch), **Calendar** (a note per day), **Notes** (pin any note to the desktop), **System Monitor** (windows, heap, storage) and **Help** (live shortcut list, apps, tips). |
@@ -70,7 +70,7 @@ start menu and popovers together.
    - Helium: `helium://extensions` (or the equivalent Chromium page)
 2. Enable **Developer mode** (top right).
 3. Click **Load unpacked** and select the `radonos/` folder (the one containing `manifest.json`).
-4. Click **Open a new tab** — or press `Alt+Shift+R`. The RadonOS desktop should appear.
+4. Click **Open a new tab** — or press `Alt+Shift+Z` (the extension command). The RadonOS desktop should appear.
 5. Optional: click the toolbar icon (the atom) to open the desktop in a new tab; right-click a link on any
    page to **Open link in RadonOS** or **Save link to RadonOS bookmarks**.
 
@@ -108,7 +108,7 @@ origin root, so the build only ever emits relative URLs — which also means the
 on a user page, a custom domain or any other static host.
 
 ```bash
-npm run site:build   # assemble site/dist (69 files, ~640 KiB) with the origin root as base
+npm run site:build   # assemble site/dist (70 files, ~665 KiB) with the origin root as base
 npm run site:build -- --base /RadonOS   # the project-page shape CI builds
 npm run site:dev     # build, then serve site/dist the way GitHub Pages would, on :8787
 npm run site:test    # crawl that build over HTTP (pass an origin for a deployment)
@@ -228,6 +228,7 @@ radonos/
 │   ├── commandBar.js        Alt+Shift+K spotlight: fuzzy search, ranking, keyboard-first execution
 │   ├── dock.js              Taskbar dock: pinned apps, running windows, pin/unpin menus
 │   ├── keys.js              Shell shortcut dispatch: one handler for desktop and app-window keys
+│   ├── shortcutHelp.js      Shortcut card (Alt+Shift+?): grouped overview of every binding
 │   ├── controlCenter.js     Quick settings: display, sound, appearance, dock, behaviour
 │   └── widgets.js           Weather, sticky note, bookmarks, performance monitor
 ├── apps/                    One folder per app window (html + css + app.js, loaded in an iframe)
@@ -243,6 +244,7 @@ radonos/
 │   ├── radonpkg.js          Package catalogue, installer and the six CLI tools it contributes
 │   ├── registry.js          App catalogue (id, icon, size, category) used by desktop/start menu/terminal
 │   ├── icons.js             Inline SVG icon set + RadonOS atom mark
+│   ├── shortcuts.js         Shortcut registry: Alt+Shift defaults, matching, migration, hints
 │   ├── ui.js                Toasts, modals, prompts, confirms, context menus, formatters, app helpers
 │   ├── framePolicy.js       Frame-blocking headers, and the declarativeNetRequest rule that
 │   │                        drops them from frames a RadonOS page opened
@@ -334,13 +336,13 @@ Everything below is runnable. The structural, service-worker, platform and hoste
 
 | Suite | Command | Coverage |
 | --- | --- | --- |
-| Structural | `npm run validate` | Every project file (75 at the time of writing); manifest parses, MV3 version, required permissions, every manifest/HTML/ES-module reference resolves, no inline handlers, `javascript:` URLs, `eval` or `new Function`. |
+| Structural | `npm run validate` | Every project file (76 at the time of writing); manifest parses, MV3 version, required permissions, every manifest/HTML/ES-module reference resolves, no inline handlers, `javascript:` URLs, `eval` or `new Function`. |
 | Service worker | `npm run test:sw` | 24 checks against a chrome.* stub: install defaults, alarm + badge clock, four context menus, link/bookmark hand-off, `GET_TABS` filtering, `OPEN_APP`, `NOTIFY`, `SAVE_BOOKMARK` (incl. idempotency), the frame-header rule (removes `X-Frame-Options`/CSP for RadonOS-initiated sub-frames only) and the `FRAME_UNLOCK` report that reads it back without rewriting it, linked popup windows (open at the RadonOS window bounds, resize, close), unknown messages, command and toolbar entry points. |
 | Platform layer | `npm run test:platform` | 20 checks covering both branches of `shared/platform.js`: chrome.storage round-trips and change events, tab search/query/open, runtime messaging, extension URL building; then the localStorage/BroadcastChannel fallback used by the dev server. |
-| End-to-end | `npm run e2e:web` | 17 scenario groups in a real headless Chromium driving the actual UI: shell boot, Files listing, Notepad file load, Terminal commands creating real files, window drag/resize/maximize/minimize/focus/work-area clamping, start-menu search across apps/actions/files, tray calendar + notifications + theme persistence + lock screen, full VFS round-trip (create/rename/trash/restore/search), every Settings category drill-down and back, Browser embed detection + linked-window sizing, Media library + transport, window tiling (halves/quadrants/thirds + `Alt`+`Shift` shortcut), **command-bar ranking/execution/`Super`+`Space`**, **control-center palette + top dock + glass blur persistence**, **storageManager + radonpkg round-trip**, **Terminal `uname`/`vfs`/`radonpkg`**, and session restore after a reload. |
+| End-to-end | `npm run e2e:web` | 18 scenario groups in a real headless Chromium driving the actual UI: shell boot, Files listing, Notepad file load, Terminal commands creating real files, window drag/resize/maximize/minimize/focus/work-area clamping, start-menu search across apps/actions/files, tray calendar + notifications + theme persistence + lock screen, full VFS round-trip (create/rename/trash/restore/search), every Settings category drill-down and back, Browser embed detection + linked-window sizing, Media library + transport, window tiling (halves/quadrants/thirds + `Alt`+`Shift` shortcut), **command-bar ranking/execution/`Alt`+`Shift`+`K`**, **keyboard shortcuts (unique Alt+Shift defaults, app/window/theme/card/start/control/lock/browser keys, tooltips, plain typing inside a field)**, **control-center palette + top dock + glass blur persistence**, **storageManager + radonpkg round-trip**, **Terminal `uname`/`vfs`/`radonpkg`**, and session restore after a reload. |
 | Hosted build | `npm run site:test` | 65 checks against a running GitHub Pages build: the `/` redirect document (and its no-JS fallback), the redirect script resolving the desktop **and keeping `?app=`/hash** (executed against stubs, not just grepped), `404.html` references loading **from a deep path**, trailing-slash directory redirects, POST rejection, 404s, every document and every referenced asset (status + MIME), no root-absolute URLs outside the site prefix, no `chrome-extension://` links, no tooling/keys/maps/Worker leftovers, and `.nojekyll` present. |
 | Deployed | `node tools/site-test.mjs <origin>` | The same 65 checks against a live origin, e.g. `https://kaasper91.github.io/RadonOS`. |
-| End-to-end | `node tools/e2e.mjs --url=<origin>` | The full 17-group UI suite in headless Chromium against a live origin: no console errors, CSP enforced (inline script injection blocked). |
+| End-to-end | `node tools/e2e.mjs --url=<origin>` | The full 18-group UI suite in headless Chromium against a live origin: no console errors, CSP enforced (inline script injection blocked). |
 
 The e2e harness is dependency-free: it launches your installed Chromium with the remote debugging port,
 speaks CDP over Node's built-in `WebSocket`, and fails the process when any assertion or page error appears.
@@ -351,44 +353,85 @@ check those.
 
 ## Keyboard shortcuts
 
-| Shortcut | Action |
-| --- | --- |
-Every shell shortcut is an `Alt`+`Shift` chord. Browsers and operating systems claim the
-`Ctrl`, `Alt` and `Windows` combinations before a page sees them, so those never arrive; `Alt`+`Shift`
-reaches the page everywhere and collides with nothing. All of them are rebindable in
-**Settings → Keyboard**, which writes `settings.keys` (`shared/shortcuts.js`).
+Every RadonOS shortcut uses one modifier chord: **`Alt` + `Shift`**, plus a key that matches the action
+(`F` for Files, `W` for the Browser — "web", `X` closes a window, `S` opens Settings). On a Mac, `Alt`
+is the **Option** key. `Alt` + `Shift` is one of Chromium's documented accessibility chords, so it
+reaches the page in Chrome, Edge, Firefox and Safari. The letters Chrome and Edge already claim with
+`Alt` + `Shift` — `A`, `B`, `I`, `N`, `T` — are skipped, and nothing uses a `Ctrl`, `Alt`-alone,
+function or `Windows` key: browsers and operating systems handle those before a page ever sees them.
+The default list:
 
 | Shortcut | Action |
 | --- | --- |
-| `Alt` + `Shift` + `Space` | Applications menu |
-| `Alt` + `Shift` + `K` | Command bar (spotlight) |
+| **Applications** | |
+| `Alt` + `Shift` + `F` | Open Files (or bring its window back) |
+| `Alt` + `Shift` + `E` | Open Notepad (editor) |
+| `Alt` + `Shift` + `J` | Open Notes (jot) |
+| `Alt` + `Shift` + `Enter` | Open Terminal |
+| `Alt` + `Shift` + `W` | Open Browser (web) |
+| `Alt` + `Shift` + `M` | Open Media |
+| `Alt` + `Shift` + `C` | Open Calculator |
+| `Alt` + `Shift` + `Y` | Open Calendar (year view) |
+| `Alt` + `Shift` + `O` | Open Clock (clOck) |
+| `Alt` + `Shift` + `P` | Open System Monitor (performance) |
+| `Alt` + `Shift` + `H` | Open Help |
+| `Alt` + `Shift` + `S` | Open Settings |
+| **Desktop and shell** | |
+| `Alt` + `Shift` + `Home` | Applications menu (start menu) |
+| `Alt` + `Shift` + `K` | Command bar (search) |
+| `Alt` + `Shift` + `?` | Keyboard shortcut card |
+| `Alt` + `Shift` + `Q` | Control center (quick settings) |
+| `Alt` + `Shift` + `V` | Toggle light / dark theme (invert) |
+| `Alt` + `Shift` + `D` | Show desktop |
+| `Alt` + `Shift` + `L` | Lock screen |
 | `>` on the desktop | Open the command bar, shell-style |
-| `↑` `↓` / `Tab` / `↵` / `Esc` | Move, cycle, run, close in the command bar |
-| `Alt` + `Shift` + `Q` | Close the focused window |
-| `Alt` + `Shift` + `M` | Minimise the focused window |
+| **Windows** | |
+| `Alt` + `Shift` + `X` | Close the focused window |
+| `Alt` + `Shift` + `↓` | Minimize the focused window |
+| `Alt` + `Shift` + `↑` | Maximize / restore the focused window |
 | `Alt` + `Shift` + `` ` `` | Cycle open windows |
-| `Alt` + `Shift` + `←` / `→` | Tile the focused window to the left / right half |
-| `Alt` + `Shift` + `1`–`4` | Tile to a quadrant (top-left → bottom-right) |
+| **Window layout** | |
+| `Alt` + `Shift` + `←` / `→` | Snap to the left / right half |
+| `Alt` + `Shift` + `1`–`4` | Snap to a quadrant (top-left → bottom-right) |
 | `Alt` + `Shift` + `5` | Centre the focused window |
-| `Alt` + `Shift` + `Y` | Cycle through tiling layouts |
-| `Alt` + `Shift` + `↑` | Maximise / restore the focused window |
-| `Alt` + `Shift` + `E` / `Enter` | Open Files / Terminal |
-| `Alt` + `Shift` + `S` / `L` | Open Settings / lock the session |
-| `Alt` + `Shift` + `T` / `W` | Browser: new tab / close tab |
-| `Alt` + `Shift` + `1`–`9` | Browser: switch tab |
-| `Alt` + `Shift` + `A` / `R` | Browser: address bar / reload |
-| `Alt` + `Shift` + `←` / `→` | Browser: back / forward |
-| Double-click title bar | Maximise / restore |
-| Drag to screen edge | Snap left/right, drag to top to maximise |
-| `Ctrl` + `S` / `Ctrl` + `O` / `Ctrl` + `N` | Notepad save / open / new (local to the app) |
-| `Ctrl` + `L` / `Ctrl` + `C` | Terminal clear / cancel line (local to the app) |
-| `Tab` | Terminal path + command completion |
-| `Delete` | Move the selected Files items to trash |
-| `Alt` + `Shift` + `R` | Open RadonOS (extension command) |
+| `Alt` + `Shift` + `G` | Cycle tiling layouts (grid) |
+| **Browser app** (while its window has focus) | |
+| `Alt` + `Shift` + `=` | New tab |
+| `Alt` + `Shift` + `-` | Close tab |
+| `Alt` + `Shift` + `[` / `]` | Previous / next tab |
+| `Alt` + `Shift` + `U` | Focus the address bar (URL) |
+| `Alt` + `Shift` + `R` | Reload the page |
+| `Alt` + `Shift` + `,` / `.` | Back / forward (`<` / `>`) |
+| **Fixed, inside apps** | |
+| `Enter` / `Tab` / `↑` `↓` | Terminal: run, complete, history |
+| `Ctrl` + `C` | Terminal: cancel the current line |
+| `Tab` | Notepad: indent two spaces |
+| `Enter` / `Delete` / `Backspace` | Files: open / move to trash / go up |
+| `Ctrl` + `A` | Files: select everything |
+| `Space` / `Shift` + `←` `→` | Media: play or pause / previous or next track |
+| `Esc` | Close menus, dialogs, the command bar and the card |
+| `↑` `↓` / `↵` / `Esc` | Start-menu search: move, run, close |
+| `↑` `↓` / `Tab` / `↵` / `Esc` | Command bar: move, cycle, run, close |
+| **Extension command** | |
+| `Alt` + `Shift` + `Z` | Open RadonOS in a new tab (MV3 command; rebindable in the browser's shortcut settings) |
 
-Shell shortcuts keep working while an app window has focus: each window's app document is wired to the
-same handler, and an app that acts on a chord itself (the browser's `Alt`+`W` closes a tab) marks the
-event as used so the desktop leaves it alone.
+The full list is always one key away: press **`Alt` + `Shift` + `?`** to open the shortcut card, or open
+Help or **Settings → About → Keyboard shortcuts**; the card, Help and About all list the fixed in-app keys
+too. Shell shortcuts are shown inline on context-menu items, start-menu search results and command-bar
+results, and as small key caps on the start-menu tiles; dock icons, desktop icons, window buttons and the
+tray and start-menu buttons show theirs in the tooltip. Every binding can be changed in
+**Settings → Keyboard**, which writes `settings.keys` (`shared/shortcuts.js`). A rebind is refused when
+the browser or system already owns the combination, or when another action uses it. Settings stored by the previous version are upgraded: old
+defaults are replaced by the new layout, deliberate custom bindings are kept.
+
+Typing is never stolen. Plain letters, numbers and punctuation in a text field, the Terminal, Notepad or
+the Browser address bar only type — even `>` opens the command bar only on the desktop itself. Shell
+shortcuts still fire while an app window or field has focus, because each app document is wired to the
+same dispatcher; the Browser app handles its own `browser.*` actions first and marks the event as used,
+so `Alt` + `Shift` + `-` closes a tab instead of the window. On Windows and Linux an `Alt` + `Shift`
+chord never types a character, so shortcuts keep working inside fields. On macOS `Option` + `Shift` +
+a letter does type a symbol, so there the shell shortcuts wait while a text field has focus and work
+again as soon as focus leaves it.
 
 ## Limitations and roadmap
 
@@ -408,12 +451,15 @@ event as used so the desktop leaves it alone.
   `chrome.windows` and can resize it at any point; the hosted/dev build uses `window.open`, which the
   browser only lets the page resize while the popup is still same-origin (after that it re-opens the
   named window at the new size).
-- Shortcuts the browser keeps for itself — `Ctrl`+`W`, `Ctrl`+`T`, `Ctrl`+`Tab`, `Ctrl`+`L`,
-  `Alt`+`←`, `F5` — are handled before a page (or an extension) ever sees them, so RadonOS cannot
-  intercept or suppress them: pressing `Ctrl`+`W` in the desktop closes the RadonOS tab itself, and
-  session restore is what brings the session back. The browser app therefore mirrors every action on
-  an `Alt` chord that browsers do deliver, and `Alt`+`` ` `` exists for window cycling besides the
-  system-owned `Alt`+`Tab`.
+- RadonOS deliberately binds nothing the browser keeps for itself: `Ctrl`+`W`/`T`/`N`/`L`/`R`/`F`,
+  `Ctrl`+`Tab`, `Ctrl`+`1`–`9`, `F5`/`F11`, `Alt`+`Tab`, `Alt`+`F4` and the Windows keys are handled before
+  a page (or an extension) ever sees them, so no handler could take them back. They still do what the
+  browser normally does (for example `Ctrl`+`W` closes the RadonOS tab; session restore brings the
+  session back). Every RadonOS action lives on `Alt`+`Shift` instead; the Settings recorder refuses the
+  browser-owned combinations and the letters Chrome/Edge use for themselves (`Alt`+`Shift`+`A`/`B`/`I`/`N`/`T`).
+- `Alt`+`Shift` is also the default keyboard-layout switch on Windows and many Linux desktops. A chord
+  with a third key still reaches the page, but if switching layouts gets in the way, change that setting
+  in the OS keyboard options (on Windows, Left Alt + Shift switches the input language by default).
 - The lock-screen password is a convenience lock, not encryption: it is stored as a salted
   PBKDF2-SHA256 hash in the profile, and it gates the lock screen, but the files behind it stay
   readable to anyone with devtools. Forgetting it means resetting settings from Storage → Cleanup

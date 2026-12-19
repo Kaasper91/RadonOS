@@ -130,6 +130,8 @@ $('#calc-pad').addEventListener('click', (event) => {
 });
 
 document.addEventListener('keydown', (event) => {
+  // Leave shell shortcuts (Alt+Shift+= types +, Alt+Shift+5 types %) alone.
+  if (event.altKey || event.ctrlKey || event.metaKey) return;
   const map = { Enter: '=', '=': '=', Backspace: 'back', Escape: 'clear', ',': '.' };
   if (/^[0-9.+\-*/()%]$/.test(event.key)) press(event.key);
   else if (map[event.key]) press(map[event.key]);

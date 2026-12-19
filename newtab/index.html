@@ -44,7 +44,25 @@
   <!-- Popovers (calendar, volume, battery, notifications, performance) -->
   <div class="popover-layer" id="popover-layer"></div>
 
-  <!-- Universal command bar (Super + Space / Ctrl + K) -->
+  <!-- Keyboard shortcut card (Alt + Shift + ?) -->
+  <div class="shortcut-backdrop" id="shortcut-overview" hidden>
+    <section class="shortcut-card" role="dialog" aria-modal="true" aria-labelledby="shortcut-title">
+      <header class="shortcut-head">
+        <span class="shortcut-head-icon" data-icon="command" data-size="18"></span>
+        <div class="shortcut-head-text">
+          <div class="shortcut-title" id="shortcut-title">Keyboard shortcuts</div>
+          <div class="shortcut-sub">One Alt + Shift chord for everything. On a Mac, Alt is Option. Plain typing is never a shortcut.</div>
+        </div>
+        <button class="tb-btn" id="shortcut-close" type="button" title="Close" aria-label="Close">
+          <span data-icon="close" data-size="16"></span>
+        </button>
+      </header>
+      <div class="shortcut-body" id="shortcut-body"></div>
+      <footer class="shortcut-foot" id="shortcut-foot"></footer>
+    </section>
+  </div>
+
+  <!-- Universal command bar (Alt + Shift + K) -->
   <div class="cmdk-backdrop" id="command-bar" hidden>
     <div class="cmdk" role="dialog" aria-modal="true" aria-label="Command bar">
       <div class="cmdk-head">
@@ -99,10 +117,10 @@
         <span data-icon="battery" data-size="17"></span>
         <span class="battery-label" id="battery-label">100%</span>
       </button>
-      <button class="tb-btn tray-btn" id="tray-control" title="Control center" aria-haspopup="true" aria-expanded="false">
+      <button class="tb-btn tray-btn" id="tray-control" data-shortcut="system.control" title="Control center" aria-haspopup="true" aria-expanded="false">
         <span data-icon="sliders" data-size="17"></span>
       </button>
-      <button class="tb-btn tray-btn" id="tray-theme" title="Toggle light / dark theme">
+      <button class="tb-btn tray-btn" id="tray-theme" data-shortcut="system.theme" title="Toggle light / dark theme">
         <span data-icon="moon" data-size="17"></span>
       </button>
       <button class="tb-btn tray-btn" id="tray-bell" title="Notifications">
@@ -113,7 +131,7 @@
         <span class="clock-time" id="clock-time">--:--</span>
         <span class="clock-date" id="clock-date">&nbsp;</span>
       </button>
-      <button class="tb-btn show-desktop" id="show-desktop" title="Show desktop" aria-label="Show desktop"></button>
+      <button class="tb-btn show-desktop" id="show-desktop" data-shortcut="system.desktop" title="Show desktop" aria-label="Show desktop"></button>
     </div>
   </footer>
 
@@ -153,10 +171,10 @@
         </span>
       </button>
       <div class="start-actions">
-        <button class="tb-btn" data-action="theme" title="Toggle theme"><span data-icon="moon" data-size="17"></span></button>
-        <button class="tb-btn" data-action="settings" title="Settings"><span data-icon="settings" data-size="17"></span></button>
+        <button class="tb-btn" data-action="theme" data-shortcut="system.theme" title="Toggle theme"><span data-icon="moon" data-size="17"></span></button>
+        <button class="tb-btn" data-action="settings" data-shortcut="app.settings" title="Settings"><span data-icon="settings" data-size="17"></span></button>
         <button class="tb-btn" data-action="about" title="About RadonOS"><span data-icon="info" data-size="17"></span></button>
-        <button class="tb-btn" data-action="lock" title="Lock screen"><span data-icon="lock" data-size="17"></span></button>
+        <button class="tb-btn" data-action="lock" data-shortcut="system.lock" title="Lock screen"><span data-icon="lock" data-size="17"></span></button>
         <button class="tb-btn" data-action="restart" title="Restart RadonOS"><span data-icon="power" data-size="17"></span></button>
       </div>
     </footer>

@@ -2,7 +2,7 @@ import { APPS, OS_VERSION, OS_CODENAME } from '../shared/registry.js';
 import { icon, radonMark } from '../shared/icons.js';
 import { getSettings, updateSettings, onSettingsChange } from '../shared/settings.js';
 import { hasPassword, lockSettings, verifyPassword } from '../shared/lock.js';
-import { comboFor } from '../shared/shortcuts.js';
+import { comboFor, keyLabel, paintShortcutHints } from '../shared/shortcuts.js';
 import { showContextMenu, showModal, toast, escapeHtml, formatBytes, relativeTime, clamp } from '../shared/ui.js';
 import { setVolume, playChime, playClick } from '../shared/audio.js';
 import { tabs, isExtension } from '../shared/platform.js';
@@ -548,7 +548,7 @@ export function createTaskbar({ wm, desktop, widgets }) {
       <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px">
         ${['Manifest V3', 'IndexedDB VFS', 'ES modules', 'Web Audio', 'Battery API', 'CSS Grid'].map((tag) => `<span class="ros-kbd">${tag}</span>`).join('')}
       </div>
-      <p class="ros-hint">Shortcuts: <span class="ros-kbd">Alt+Space</span> start menu · <span class="ros-kbd">Alt+W</span> close · <span class="ros-kbd">Alt+M</span> minimize · <span class="ros-kbd">Alt+Tab</span> cycle.</p>
+      <p class="ros-hint">Shortcuts: <span class="ros-kbd">${escapeHtml(comboFor('system.launcher'))}</span> start menu · <span class="ros-kbd">${escapeHtml(comboFor('system.command'))}</span> search · <span class="ros-kbd">${escapeHtml(comboFor('system.overview'))}</span> all shortcuts.</p>
       <p class="ros-hint">Built as a single Chromium extension. Works in Chrome, Edge, Helium, Brave and other MV3 browsers.</p>`;
 
     showModal({
@@ -588,9 +588,11 @@ export function createTaskbar({ wm, desktop, widgets }) {
       button.type = 'button';
       button.className = 'start-app';
       button.dataset.app = app.id;
+      button.dataset.shortcut = `app.${app.id}`;
       button.style.setProperty('--tile-color', app.color);
+      const key = keyLabel(comboFor(`app.${app.id}`));
       button.innerHTML = `
-        <span class="start-app-tile">${icon(app.icon, { size: 22 })}</span>
+        <span class="start-app-tile">${icon(app.icon, { size: 22 })}${key ? `<kbd class="start-app-key">${escapeHtml(key)}</kbd>` : ''}</span>
         <span class="start-app-name">${escapeHtml(app.name)}</span>`;
       button.title = app.description;
       button.addEventListener('click', () => {
@@ -600,6 +602,7 @@ export function createTaskbar({ wm, desktop, widgets }) {
       });
       startApps.appendChild(button);
     }
+    paintShortcutHints(startApps);
   }
 
   function showDefaultResults() {
@@ -680,13 +683,14 @@ export function createTaskbar({ wm, desktop, widgets }) {
   /* --------------------------------------------------------------- search */
   function searchActions() {
     return [
-      { title: 'Open Settings', subtitle: 'System preferences', iconName: 'settings', keywords: 'settings preferences', run: () => wm.open('settings') },
+      { title: 'Open Settings', subtitle: 'System preferences', iconName: 'settings', keywords: 'settings preferences', shortcutId: 'app.settings', run: () => wm.open('settings') },
       { title: 'Change wallpaper', subtitle: 'Appearance and accent colours', iconName: 'image', keywords: 'wallpaper background theme', run: () => wm.open('settings', { args: { section: 'appearance' } }) },
       { title: 'Display settings', subtitle: 'Widgets, icon labels, boot animation', iconName: 'monitor', keywords: 'display widgets icons', run: () => wm.open('settings', { args: { section: 'desktop' } }) },
-      { title: 'Open Terminal', subtitle: 'Command line', iconName: 'terminal', keywords: 'terminal shell command', run: () => wm.open('terminal') },
+      { title: 'Open Terminal', subtitle: 'Command line', iconName: 'terminal', keywords: 'terminal shell command', shortcutId: 'app.terminal', run: () => wm.open('terminal') },
+      { title: 'Keyboard shortcuts', subtitle: 'Open the shortcut card', iconName: 'command', keywords: 'keyboard shortcuts keys hotkeys overview', shortcutId: 'system.overview', run: () => window.RadonOS?.toggleShortcuts?.() },
       { title: 'About RadonOS', subtitle: `Version ${OS_VERSION}`, iconName: 'info', keywords: 'about version info help', run: showAbout },
-      { title: 'Toggle theme', subtitle: 'Switch light / dark', iconName: 'sun', keywords: 'theme dark light', run: toggleTheme },
-      { title: 'Lock screen', subtitle: 'Return to the lock screen', iconName: 'lock', keywords: 'lock away', run: lockScreenNow },
+      { title: 'Toggle theme', subtitle: 'Switch light / dark', iconName: 'sun', keywords: 'theme dark light', shortcutId: 'system.theme', run: toggleTheme },
+      { title: 'Lock screen', subtitle: 'Return to the lock screen', iconName: 'lock', keywords: 'lock away', shortcutId: 'system.lock', run: lockScreenNow },
       {
         title: 'Empty trash',
         subtitle: 'Permanently delete trashed files',
@@ -751,6 +755,7 @@ export function createTaskbar({ wm, desktop, widgets }) {
       subtitle: app.description,
       iconName: app.icon,
       color: app.color,
+      shortcut: comboFor(`app.${app.id}`),
       run: () => wm.open(app.id),
     }));
     actionHits.forEach((action) => entries.push({
@@ -758,6 +763,7 @@ export function createTaskbar({ wm, desktop, widgets }) {
       title: action.title,
       subtitle: action.subtitle,
       iconName: action.iconName,
+      shortcut: action.shortcutId ? comboFor(action.shortcutId) : '',
       run: action.run,
     }));
     for (const node of fileHits) {
@@ -813,7 +819,7 @@ export function createTaskbar({ wm, desktop, widgets }) {
             <span class="result-title">${escapeHtml(item.title)}</span>
             <span class="result-sub">${escapeHtml(item.subtitle || '')}</span>
           </span>
-          <span class="result-shortcut">${index === resultIndex ? '↵' : ''}</span>
+          <span class="result-shortcut">${index === resultIndex ? '↵' : escapeHtml(item.shortcut || '')}</span>
         </button>`;
       if (index > 40) break entriesLoop;
     }
@@ -821,7 +827,12 @@ export function createTaskbar({ wm, desktop, widgets }) {
     $$('.result-item', startResults).forEach((button) => {
       button.addEventListener('pointerenter', () => {
         resultIndex = Number(button.dataset.result);
-        $$('.result-item', startResults).forEach((node) => node.classList.toggle('active', node === button));
+        $$('.result-item', startResults).forEach((node) => {
+          const active = node === button;
+          node.classList.toggle('active', active);
+          const key = $('.result-shortcut', node);
+          if (key) key.textContent = active ? '↵' : (resultItems[Number(node.dataset.result)]?.shortcut || '');
+        });
       });
       button.addEventListener('click', () => executeResult(Number(button.dataset.result)));
     });
@@ -900,12 +911,9 @@ export function createTaskbar({ wm, desktop, widgets }) {
   });
 
   /* ------------------------------------------------------------ shortcuts */
+  // Start-menu keys (Alt+Shift+Home and every other shell shortcut) are
+  // dispatched by newtab/keys.js; this listener only closes on Escape.
   document.addEventListener('keydown', (event) => {
-    if (event.altKey && event.code === 'Space') {
-      event.preventDefault();
-      toggleStartMenu();
-      return;
-    }
     if (event.key === 'Escape') {
       if (!startMenu.hidden) closeStartMenu();
       closePopover();
@@ -924,22 +932,10 @@ export function createTaskbar({ wm, desktop, widgets }) {
   paintUser();
   setVolume(getSettings().volume ?? 0.45);
 
-  /** Panel hints follow the bindings in Settings → Keyboard. */
-  function paintShortcutHints() {
-    for (const node of document.querySelectorAll('[data-hint]')) {
-      node.textContent = comboFor(node.dataset.hint);
-    }
-    for (const node of document.querySelectorAll('[data-shortcut]')) {
-      const combo = comboFor(node.dataset.shortcut);
-      const base = node.title.replace(/\s*\([^)]*\)$/, '');
-      node.title = combo ? `${base} (${combo})` : base;
-    }
-  }
-  paintShortcutHints();
-
   return {
     notify,
     showAbout,
+    toggleTheme,
     lockScreen: lockScreenNow,
     openStartMenu,
     closeStartMenu,

@@ -453,6 +453,8 @@ $('#volume').addEventListener('input', (event) => {
 });
 
 document.addEventListener('keydown', (event) => {
+  // Alt+Shift chords (snap left/right, command bar) belong to the shell.
+  if (event.altKey || event.ctrlKey || event.metaKey) return;
   const typing = event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement;
   if (typing) return;
   if (event.code === 'Space') {

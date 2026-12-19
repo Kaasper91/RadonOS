@@ -2,6 +2,7 @@ import { getApp } from '../shared/registry.js';
 import { icon } from '../shared/icons.js';
 import { playClose, playOpen } from '../shared/audio.js';
 import { getSettings } from '../shared/settings.js';
+import { paintShortcutHints } from '../shared/shortcuts.js';
 
 const SESSION_KEY = 'radonos:window-session';
 const MIN_VISIBLE = 140;
@@ -177,9 +178,9 @@ export class WindowManager extends EventTarget {
         <span class="win-app-icon">${icon(app.icon, { size: 15 })}</span>
         <span class="window-title"></span>
         <div class="window-controls">
-          <button class="window-btn" data-cmd="minimize" title="Minimize" aria-label="Minimize">${icon('minimize', { size: 15 })}</button>
-          <button class="window-btn" data-cmd="maximize" title="Maximize" aria-label="Maximize">${icon('maximize', { size: 13 })}</button>
-          <button class="window-btn close" data-cmd="close" title="Close" aria-label="Close">${icon('close', { size: 15 })}</button>
+          <button class="window-btn" data-cmd="minimize" data-shortcut-title="Minimize" data-shortcut="window.minimize" title="Minimize" aria-label="Minimize">${icon('minimize', { size: 15 })}</button>
+          <button class="window-btn" data-cmd="maximize" data-shortcut-title="Maximize" data-shortcut="window.maximize" title="Maximize" aria-label="Maximize">${icon('maximize', { size: 13 })}</button>
+          <button class="window-btn close" data-cmd="close" data-shortcut-title="Close" data-shortcut="window.close" title="Close" aria-label="Close">${icon('close', { size: 15 })}</button>
         </div>
       </header>
       <div class="window-body">
@@ -189,6 +190,7 @@ export class WindowManager extends EventTarget {
       ${RESIZE_DIRS.map((dir) => `<div class="resize-handle" data-dir="${dir}"></div>`).join('')}`;
 
     element.querySelector('.window-title').textContent = win.title;
+    paintShortcutHints(element);
     win.el = element;
     win.iframe = element.querySelector('iframe');
 
@@ -223,10 +225,12 @@ export class WindowManager extends EventTarget {
 
   /**
    * Key events inside an app iframe never reach this document, so the desktop's
-   * Alt shortcuts are wired onto the app's own document as well. An app that
-   * already acted on a chord calls `preventDefault`, and the shell leaves that
-   * chord alone — which is how the browser's Alt+W stays "close tab" there
-   * while every other window still uses it to close the window.
+   * shortcuts are wired onto the app's own document as well. The listener is in
+   * the bubble phase on purpose: an app gets the first chance to act (the
+   * Browser app owns `browser.*`, and the Settings recorder sees chords before
+   * they are dispatched). An app that acted calls `preventDefault` and the shell
+   * leaves the chord alone; otherwise the shell handles every other Alt+Shift
+   * shortcut, so app and window keys keep working while an app has focus.
    */
   bindIframeKeys(win) {
     try {

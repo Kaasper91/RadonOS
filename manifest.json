@@ -46,7 +46,7 @@
   "commands": {
     "open-radonos": {
       "suggested_key": {
-        "default": "Alt+Shift+R"
+        "default": "Alt+Shift+Z"
       },
       "description": "Open RadonOS in a new tab"
     }

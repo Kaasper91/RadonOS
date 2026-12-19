@@ -2,6 +2,7 @@ import { APPS, getApp } from '../shared/registry.js';
 import { icon } from '../shared/icons.js';
 import { getSettings, updateSettings, onSettingsChange } from '../shared/settings.js';
 import { showContextMenu, promptDialog, toast, escapeHtml, confirmDialog } from '../shared/ui.js';
+import { comboFor } from '../shared/shortcuts.js';
 import { playClick } from '../shared/audio.js';
 import * as FS from '../shared/fs.js';
 
@@ -97,8 +98,9 @@ export function createDesktop({ wm }) {
       node.className = 'desktop-icon';
       node.dataset.key = entry.key;
       node.setAttribute('role', 'listitem');
+      const appCombo = entry.kind === 'app' ? comboFor(`app.${entry.appId}`) : '';
       node.title = entry.kind === 'app'
-        ? `${entry.name} — double-click to open`
+        ? `${entry.name}${appCombo ? ` (${appCombo})` : ''} — double-click to open`
         : `${entry.name}\n${entry.url}`;
       node.innerHTML = `
         <span class="icon-tile${entry.kind === 'shortcut' ? ' shortcut' : ''}">${icon(entry.icon, { size: 24 })}</span>
@@ -111,6 +113,7 @@ export function createDesktop({ wm }) {
         openEntry(entry);
       });
       node.addEventListener('keydown', (event) => {
+        if (event.altKey || event.ctrlKey || event.metaKey) return;
         if (event.key === 'Enter') {
           event.preventDefault();
           openEntry(entry);
@@ -266,7 +269,7 @@ export function createDesktop({ wm }) {
 
   function showIconMenu(entry, x, y) {
     const items = [
-      { label: 'Open', iconName: 'external', action: () => openEntry(entry) },
+      { label: 'Open', iconName: 'external', shortcut: entry.kind === 'app' ? comboFor(`app.${entry.appId}`) : '', action: () => openEntry(entry) },
       {
         label: entry.kind === 'shortcut' ? 'Open in new tab' : 'Open in new window',
         iconName: 'copy',
@@ -513,7 +516,13 @@ export function createDesktop({ wm }) {
       },
       { label: 'Sort icons', iconName: 'list', action: sortIcons },
       { separator: true },
-      { label: 'Open Terminal', iconName: 'terminal', action: () => wm.open('terminal') },
+      { label: 'Open Terminal', iconName: 'terminal', shortcut: comboFor('app.terminal'), action: () => wm.open('terminal') },
+      {
+        label: 'Keyboard shortcuts',
+        iconName: 'command',
+        shortcut: comboFor('system.overview'),
+        action: () => window.RadonOS?.toggleShortcuts?.(),
+      },
       {
         label: 'About RadonOS',
         iconName: 'info',

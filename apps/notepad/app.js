@@ -184,30 +184,16 @@ function newDocument() {
 /* ---------------------------------------------------------------- wiring */
 editor.addEventListener('input', markDirty);
 editor.addEventListener('keydown', (event) => {
-  if (event.key === 'Tab') {
-    event.preventDefault();
-    const { selectionStart, selectionEnd, value } = editor;
-    editor.value = `${value.slice(0, selectionStart)}  ${value.slice(selectionEnd)}`;
-    editor.selectionStart = editor.selectionEnd = selectionStart + 2;
-    markDirty();
-  }
+  if (event.key !== 'Tab' || event.altKey || event.ctrlKey || event.metaKey) return;
+  event.preventDefault();
+  const { selectionStart, selectionEnd, value } = editor;
+  editor.value = `${value.slice(0, selectionStart)}  ${value.slice(selectionEnd)}`;
+  editor.selectionStart = editor.selectionEnd = selectionStart + 2;
+  markDirty();
 });
 
-document.addEventListener('keydown', (event) => {
-  const mod = event.ctrlKey || event.metaKey;
-  if (!mod) return;
-  const key = event.key.toLowerCase();
-  if (key === 's') {
-    event.preventDefault();
-    void save();
-  } else if (key === 'o') {
-    event.preventDefault();
-    void openDialog();
-  } else if (key === 'n') {
-    event.preventDefault();
-    newDocument();
-  }
-});
+// Save, Open and New stay on their toolbar buttons: Ctrl+S / Ctrl+O / Ctrl+N
+// belong to the browser itself, so they never reach this page.
 
 $('#new').addEventListener('click', newDocument);
 $('#open').addEventListener('click', () => void openDialog());
@@ -234,6 +220,7 @@ $('#font').addEventListener('click', (event) => {
 });
 
 filename.addEventListener('keydown', (event) => {
+  if (event.altKey || event.ctrlKey || event.metaKey) return;
   if (event.key === 'Enter') {
     event.preventDefault();
     void save();

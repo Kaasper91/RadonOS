@@ -23,6 +23,7 @@ const PATHS = {
   'chevron-right': '<path d="m9.5 6 6 6-6 6"/>',
   'chevron-up': '<path d="m6 14.5 6-6 6 6"/>',
   'chevron-down': '<path d="m6 9.5 6 6 6-6"/>',
+  command: '<path d="M9 6.5a2.5 2.5 0 1 0-2.5 2.5H17.5A2.5 2.5 0 1 0 15 6.5v11a2.5 2.5 0 1 0 2.5-2.5H6.5A2.5 2.5 0 1 0 9 17.5z"/>',
   close: '<path d="m6.5 6.5 11 11M17.5 6.5l-11 11"/>',
   minimize: '<path d="M5.5 12h13"/>',
   maximize: '<rect x="5" y="5" width="14" height="14" rx="2"/>',

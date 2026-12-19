@@ -1,7 +1,7 @@
 import { icon } from '../../shared/icons.js';
 import { QUICK_LINKS } from '../../shared/registry.js';
-import { actionForEvent, comboFor, kbdHtml } from '../../shared/shortcuts.js';
-import { loadSettings, getSettings, updateSettings } from '../../shared/settings.js';
+import { actionForEvent, comboFor, kbdHtml, paintShortcutHints } from '../../shared/shortcuts.js';
+import { loadSettings, getSettings, updateSettings, onSettingsChange } from '../../shared/settings.js';
 import { initTheme } from '../../shared/theme.js';
 import { paintIcons, toast, escapeHtml } from '../../shared/ui.js';
 import { isExtension, runtime, tabs as browserTabs } from '../../shared/platform.js';
@@ -170,13 +170,14 @@ function closeTab(id) {
 }
 
 function drawTabs() {
+  const newTabCombo = comboFor('browser.newTab');
   strip.innerHTML = tabList.map((tab) => `
     <div class="tab${tab.id === activeId ? ' active' : ''}" data-tab="${tab.id}" role="tab"
          aria-selected="${tab.id === activeId}" title="${escapeHtml(tab.url || tab.blockedUrl || 'New tab')}">
       <span class="tab-title">${escapeHtml(tabTitle(tab))}</span>
       <button class="tab-close" data-close="${tab.id}" title="Close tab" aria-label="Close tab">${icon('close', { size: 12 })}</button>
     </div>`).join('')
-    + `<button class="tab-new" id="tab-new" title="New tab (Alt+T)" aria-label="New tab">${icon('plus', { size: 14 })}</button>`;
+    + `<button class="tab-new" id="tab-new" title="${escapeHtml(newTabCombo ? `New tab (${newTabCombo})` : 'New tab')}" aria-label="New tab">${icon('plus', { size: 14 })}</button>`;
 }
 
 function renderView(tab) {
@@ -468,6 +469,7 @@ $('#blocked-try').addEventListener('click', () => {
 });
 
 address.addEventListener('keydown', (event) => {
+  if (event.altKey || event.ctrlKey || event.metaKey) return;
   if (event.key === 'Enter') {
     event.preventDefault();
     void navigate(address.value);
@@ -484,38 +486,38 @@ window.addEventListener('offline', () => setStatus('Offline — RadonOS apps sti
 
 /* ------------------------------------------------------------- shortcuts */
 /**
- * Chrome, Edge and Firefox keep `Ctrl`+`W` / `Ctrl`+`T` / `Ctrl`+`Tab` /
- * `Alt`+`←` for themselves — a page never receives them, so no handler here
- * can take them back. Every action therefore also lives on an `Alt` chord,
- * which those browsers do deliver, and the `Ctrl` spellings stay for hosts
- * that pass them through (Electron, some PWA shells, the dev harness).
- */
-/**
  * Browser shortcuts come from the same user-editable registry as the shell
- * (Settings → Keyboard). Acting on one marks the event as used, which is how
- * the desktop knows not to close the whole window for Alt+Shift+W.
+ * (Settings → Keyboard) and all use the shared `Alt+Shift` chord:
+ * `=` / `-` for a new / closed tab, `[` / `]` to step between tabs, `U` for
+ * the URL bar, `R` to reload and `<` / `>` to go back and forward.
+ *
+ * Acting on one calls `preventDefault()`, which is how the desktop knows not
+ * to close the whole window or reload the page instead.
  */
+function cycleTab(step) {
+  if (tabList.length < 2) return;
+  const index = tabList.findIndex((tab) => tab.id === activeId);
+  const next = (index + step + tabList.length) % tabList.length;
+  const tab = tabList[next];
+  if (tab) activateTab(tab.id);
+}
+
 function onShortcut(event) {
   const action = actionForEvent(event, 'browser.');
   if (!action) return;
+  if (event.repeat || event.isComposing) return;
   event.preventDefault();
   event.stopPropagation();
 
   switch (action) {
     case 'browser.newTab': newTab(); break;
     case 'browser.closeTab': if (activeId) closeTab(activeId); break;
+    case 'browser.tabPrev': cycleTab(-1); break;
+    case 'browser.tabNext': cycleTab(1); break;
     case 'browser.address': address.focus(); address.select(); break;
     case 'browser.reload': reload(); break;
     case 'browser.back': goBack(); break;
     case 'browser.forward': goForward(); break;
-    case 'browser.tab': {
-      const digit = /^Digit([1-9])$/.exec(event.code || '');
-      if (!digit) return;
-      const index = Number(digit[1]);
-      const tab = index === 9 ? tabList.at(-1) : tabList[index - 1];
-      if (tab) activateTab(tab.id);
-      break;
-    }
     default: break;
   }
 }
@@ -526,10 +528,12 @@ document.addEventListener('keydown', onShortcut);
 const KEY_HINTS = [
   ['browser.newTab', 'new tab'],
   ['browser.closeTab', 'close tab'],
-  ['browser.tab', 'switch tab'],
+  ['browser.tabPrev', 'previous tab'],
+  ['browser.tabNext', 'next tab'],
   ['browser.address', 'address bar'],
   ['browser.reload', 'reload'],
   ['browser.back', 'back'],
+  ['browser.forward', 'forward'],
 ];
 
 function paintKeyHints() {
@@ -545,7 +549,13 @@ function paintKeyHints() {
   await loadSettings();
   await initTheme();
   paintIcons();
+  paintShortcutHints();
   paintKeyHints();
+  void onSettingsChange(() => {
+    paintShortcutHints();
+    paintKeyHints();
+    drawTabs();
+  });
 
   const target = new URLSearchParams(location.search).get('url');
   if (target) {

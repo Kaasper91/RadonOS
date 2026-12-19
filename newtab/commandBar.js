@@ -1,8 +1,9 @@
 /**
  * FILE: newtab/commandBar.js
  *
- * Spotlight for RadonOS. Super+Space (Windows/Command + Space) or Ctrl/Cmd+K
- * opens one input that searches, in parallel, across:
+ * Spotlight for RadonOS. Alt+Shift+K (rebindable in Settings → Keyboard; the
+ * chord lives in shared/shortcuts.js and newtab/keys.js dispatches it) opens
+ * one input that searches, in parallel, across:
  *
  *   - open windows      focus or restore
  *   - installed apps    launch (or focus a singleton already open)
@@ -19,6 +20,7 @@ import { getSettings, updateSettings } from '../shared/settings.js';
 import { APPS } from '../shared/registry.js';
 import { icon } from '../shared/icons.js';
 import { escapeHtml } from '../shared/ui.js';
+import { comboFor } from '../shared/shortcuts.js';
 import * as FS from '../shared/fs.js';
 
 const RECENT_KEY = 'radonos:cmdk-recent';
@@ -100,6 +102,7 @@ export function createCommandBar({ wm, taskbar, desktop, controlCenter }) {
   let index = 0;
   let token = 0;
   let opened = false;
+  let closeOverlay = null;
 
   const isOpen = () => !backdrop.hidden;
 
@@ -140,7 +143,17 @@ export function createCommandBar({ wm, taskbar, desktop, controlCenter }) {
         subtitle: 'Wallpaper, palette, dock and storage',
         iconName: 'settings',
         keywords: 'settings preferences configure',
+        shortcut: comboFor('app.settings'),
         run: () => wm.open('settings'),
+      },
+      {
+        key: 'cmd:shortcuts',
+        title: 'Keyboard shortcuts',
+        subtitle: 'Open the shortcut card',
+        iconName: 'command',
+        keywords: 'keyboard shortcuts keys hotkeys overview help',
+        shortcut: comboFor('system.overview'),
+        run: () => window.RadonOS?.toggleShortcuts?.(),
       },
       {
         key: 'cmd:appearance',
@@ -172,6 +185,7 @@ export function createCommandBar({ wm, taskbar, desktop, controlCenter }) {
         subtitle: settings.theme === 'dark' ? 'Switch to light' : 'Switch to dark',
         iconName: settings.theme === 'dark' ? 'sun' : 'moon',
         keywords: 'theme dark light mode night day',
+        shortcut: comboFor('system.theme'),
         run: () => updateSettings({ theme: settings.theme === 'dark' ? 'light' : 'dark' }),
       },
       {
@@ -180,6 +194,7 @@ export function createCommandBar({ wm, taskbar, desktop, controlCenter }) {
         subtitle: 'Brightness, volume, blur and dock',
         iconName: 'sliders',
         keywords: 'control center brightness volume audio display quick settings',
+        shortcut: comboFor('system.control'),
         run: () => controlCenter?.open?.(),
       },
       {
@@ -188,6 +203,7 @@ export function createCommandBar({ wm, taskbar, desktop, controlCenter }) {
         subtitle: 'Command line access to RadonOS',
         iconName: 'terminal',
         keywords: 'terminal shell console command cli',
+        shortcut: comboFor('app.terminal'),
         run: () => wm.open('terminal'),
       },
       {
@@ -204,6 +220,7 @@ export function createCommandBar({ wm, taskbar, desktop, controlCenter }) {
         subtitle: 'Snap the focused window to the left half',
         iconName: 'grid',
         keywords: 'tile snap layout window left half split',
+        shortcut: comboFor('layout.left'),
         run: () => wm.tile(undefined, 'left'),
       },
       {
@@ -212,6 +229,7 @@ export function createCommandBar({ wm, taskbar, desktop, controlCenter }) {
         subtitle: 'Snap the focused window to the right half',
         iconName: 'grid',
         keywords: 'tile snap layout window right half split',
+        shortcut: comboFor('layout.right'),
         run: () => wm.tile(undefined, 'right'),
       },
       {
@@ -220,6 +238,7 @@ export function createCommandBar({ wm, taskbar, desktop, controlCenter }) {
         subtitle: 'Return the focused window to a centred layout',
         iconName: 'maximize',
         keywords: 'tile centre center layout window reset',
+        shortcut: comboFor('layout.centre'),
         run: () => wm.tile(undefined, 'center'),
       },
       {
@@ -228,6 +247,7 @@ export function createCommandBar({ wm, taskbar, desktop, controlCenter }) {
         subtitle: 'Minimise or restore every window',
         iconName: 'grid',
         keywords: 'show desktop minimise minimize hide windows',
+        shortcut: comboFor('system.desktop'),
         run: () => wm.toggleShowDesktop(),
       },
       {
@@ -253,6 +273,7 @@ export function createCommandBar({ wm, taskbar, desktop, controlCenter }) {
         subtitle: 'Return to the lock screen',
         iconName: 'lock',
         keywords: 'lock away screen session',
+        shortcut: comboFor('system.lock'),
         run: () => taskbar?.lockScreen?.(),
       },
       {
@@ -300,6 +321,7 @@ export function createCommandBar({ wm, taskbar, desktop, controlCenter }) {
       iconName: app.icon,
       color: app.color,
       keywords: app.keywords,
+      shortcut: comboFor(`app.${app.id}`),
       run: () => wm.open(app.id),
     }));
   }
@@ -412,7 +434,7 @@ export function createCommandBar({ wm, taskbar, desktop, controlCenter }) {
             <span class="cmdk-title">${escapeHtml(entry.title)}</span>
             <span class="cmdk-sub">${escapeHtml(entry.subtitle || '')}</span>
           </span>
-          <kbd class="cmdk-key">${itemIndex === index ? '↵' : ''}</kbd>
+          <kbd class="cmdk-key">${itemIndex === index ? '↵' : escapeHtml(entry.shortcut || '')}</kbd>
         </button>`;
     });
     results.innerHTML = html;
@@ -434,7 +456,7 @@ export function createCommandBar({ wm, taskbar, desktop, controlCenter }) {
       button.classList.toggle('active', active);
       button.setAttribute('aria-selected', String(active));
       const key = button.querySelector('.cmdk-key');
-      if (key) key.textContent = active ? '↵' : '';
+      if (key) key.textContent = active ? '↵' : (items[Number(button.dataset.index)]?.shortcut || '');
     });
     results.querySelector('.cmdk-item.active')?.scrollIntoView({ block: 'nearest' });
   }
@@ -475,6 +497,7 @@ export function createCommandBar({ wm, taskbar, desktop, controlCenter }) {
       return;
     }
     opened = true;
+    closeOverlay?.();
     taskbar?.closeStartMenu?.();
     taskbar?.closePopover?.();
     controlCenter?.close?.();
@@ -562,6 +585,7 @@ export function createCommandBar({ wm, taskbar, desktop, controlCenter }) {
     close,
     toggle,
     isOpen,
+    setOverlayCloser(fn) { closeOverlay = fn; },
     /** Exposed for tests and for future integrations (e.g. a terminal command). */
     search,
     runAt: (itemIndex) => run(itemIndex),

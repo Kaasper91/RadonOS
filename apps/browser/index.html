@@ -13,13 +13,13 @@
   <div class="tab-strip" id="tab-strip" role="tablist" aria-label="Tabs"></div>
 
   <div class="app-toolbar">
-    <button class="ros-btn icon ghost" id="nav-back" data-icon="chevron-left" data-size="17" title="Back"></button>
-    <button class="ros-btn icon ghost" id="nav-forward" data-icon="chevron-right" data-size="17" title="Forward"></button>
-    <button class="ros-btn icon ghost" id="nav-reload" data-icon="refresh" data-size="16" title="Reload"></button>
+    <button class="ros-btn icon ghost" id="nav-back" data-shortcut-title="Back" data-shortcut="browser.back" data-icon="chevron-left" data-size="17" title="Back"></button>
+    <button class="ros-btn icon ghost" id="nav-forward" data-shortcut-title="Forward" data-shortcut="browser.forward" data-icon="chevron-right" data-size="17" title="Forward"></button>
+    <button class="ros-btn icon ghost" id="nav-reload" data-shortcut-title="Reload" data-shortcut="browser.reload" data-icon="refresh" data-size="16" title="Reload"></button>
     <button class="ros-btn icon ghost" id="nav-home" data-icon="home" data-size="16" title="Home"></button>
     <div class="address-shell" id="address-shell">
       <span class="address-lock" id="address-status" data-icon="globe" data-size="14"></span>
-      <input id="address" type="text" spellcheck="false" autocomplete="off" placeholder="Search the web or enter an address" aria-label="Address">
+      <input id="address" type="text" spellcheck="false" autocomplete="off" data-shortcut-title="Address bar" data-shortcut="browser.address" placeholder="Search the web or enter an address" aria-label="Address">
       <span class="address-loading" id="address-loading" hidden><span class="ros-spinner" style="width:13px;height:13px;border-width:2px"></span></span>
     </div>
     <button class="ros-btn sm icon" id="go" data-icon="arrow-right" data-size="16" title="Go"></button>

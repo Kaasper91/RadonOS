@@ -2,6 +2,7 @@ import { APPS, getApp } from '../shared/registry.js';
 import { icon } from '../shared/icons.js';
 import { getSettings, updateSettings, onSettingsChange } from '../shared/settings.js';
 import { showContextMenu } from '../shared/ui.js';
+import { comboFor } from '../shared/shortcuts.js';
 import { playClick } from '../shared/audio.js';
 
 /**
@@ -68,7 +69,7 @@ export function createDock({ wm }) {
     const windows = windowsOf(appId);
     const isPinned = pinned().includes(appId);
     return (x, y) => showContextMenu([
-      { label: windows.length ? 'New window' : `Open ${app.name}`, iconName: 'external', action: () => wm.open(appId, { singleton: false }) },
+      { label: windows.length ? 'New window' : `Open ${app.name}`, iconName: 'external', shortcut: windows.length ? '' : comboFor(`app.${appId}`), action: () => wm.open(appId, { singleton: false }) },
       {
         label: isPinned ? 'Unpin from dock' : 'Pin to dock',
         iconName: 'pin',
@@ -104,9 +105,10 @@ export function createDock({ wm }) {
       const app = getApp(appId);
       const windows = windowsOf(appId);
       const active = windows.find((win) => win.active && !win.minimized);
+      const combo = comboFor(`app.${appId}`);
       el.appendChild(makeItem({
         appId,
-        title: `${app.name}${windows.length ? ` · ${windows.length} open` : ''}`,
+        title: `${app.name}${combo ? ` (${combo})` : ''}${windows.length ? ` · ${windows.length} open` : ''}`,
         iconName: app.icon,
         color: app.color,
         running: windows.length > 0,
@@ -123,9 +125,10 @@ export function createDock({ wm }) {
     for (const app of extras) {
       const windows = windowsOf(app.id);
       const active = windows.find((win) => win.active && !win.minimized);
+      const combo = comboFor(`app.${app.id}`);
       el.appendChild(makeItem({
         appId: app.id,
-        title: app.name,
+        title: `${app.name}${combo ? ` (${combo})` : ''}`,
         iconName: app.icon,
         color: app.color,
         running: true,
@@ -139,7 +142,9 @@ export function createDock({ wm }) {
 
   wm.subscribe(render);
   const offSettings = onSettingsChange((settings, previous) => {
-    if (!previous || JSON.stringify(settings.dockPinned) !== JSON.stringify(previous.dockPinned)) render();
+    if (!previous
+      || JSON.stringify(settings.dockPinned) !== JSON.stringify(previous.dockPinned)
+      || JSON.stringify(settings.keys) !== JSON.stringify(previous.keys)) render();
   });
   render();
 
