@@ -606,59 +606,45 @@ const SCENARIOS = [
     },
   },
   {
-    name: 'Browser keeps sites in its own tab without linked windows',
+    name: 'Browser loads sites through the proxy and shows a notice for sign-in walls',
     script: `(async () => {
       const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       const w = window.RadonOS.wm.open('browser', { args: { url: 'https://github.com/' } });
-      await wait(1400);
+      await wait(2500);
       const d = w.iframe.contentDocument;
-      const blocked = {
-        visible: !d.querySelector('#blocked').hidden,
-        title: d.querySelector('#blocked-title')?.textContent,
-        status: d.querySelector('#status-text')?.textContent,
+      const frame = d.querySelector('#frame-layer iframe:not([hidden])');
+      const github = {
+        frameVisible: !!frame,
+        src: frame?.src || '',
+        blockedVisible: !d.querySelector('#blocked').hidden,
         linkedHooks: d.querySelectorAll('#linked-size, #linked-action, #blocked-focus, #blocked-tab, [data-linked-width], [data-linked-height]').length,
         linkedText: /linked window/i.test(d.body.textContent || ''),
-        actions: [...d.querySelectorAll('#blocked button')].map((b) => b.id),
-      };
-      d.querySelector('#blocked-try')?.click();
-      await wait(700);
-      const tried = {
-        blockedHidden: d.querySelector('#blocked').hidden,
-        frameVisible: !!d.querySelector('#frame-layer iframe:not([hidden])'),
-        url: d.querySelector('#frame-layer iframe:not([hidden])')?.src || '',
       };
       const address = d.querySelector('#address');
-      address.value = 'example.com';
+      address.value = 'accounts.google.com';
       address.dispatchEvent(new d.defaultView.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-      await wait(1600);
-      const loaded = {
-        frameVisible: !!d.querySelector('#frame-layer iframe:not([hidden])'),
-        url: d.querySelector('#frame-layer iframe:not([hidden])')?.src || '',
-        status: d.querySelector('#status-text')?.textContent,
-        panelHidden: d.querySelector('#blocked').hidden,
+      await wait(900);
+      const signin = {
+        blockedVisible: !d.querySelector('#blocked').hidden,
+        title: d.querySelector('#blocked-title')?.textContent,
+        actions: [...d.querySelectorAll('#blocked button')].map((b) => b.id),
+        address: d.querySelector('#address')?.value,
+        frameHidden: !d.querySelector('#frame-layer iframe:not([hidden])'),
       };
-      return { extension: location.protocol === 'chrome-extension:', blocked, tried, loaded };
+      return { github, signin };
     })()`,
     assert(report) {
-      const checks = [
-        [report.blocked.linkedHooks === 0 && report.blocked.linkedText === false,
+      return [
+        [report.github.linkedHooks === 0 && report.github.linkedText === false,
           'no linked-window controls or copy in the Browser'],
-        [report.loaded.frameVisible && report.loaded.url.startsWith('https://example.com') && report.loaded.panelHidden,
-          `example.com loaded in the tab (${report.loaded.status})`],
+        [report.github.frameVisible && report.github.src.startsWith('https://radon-proxy.kaasper.workers.dev/p/https://github.com')
+          && !report.github.blockedVisible,
+        `github.com loads through the proxy (${report.github.src.slice(0, 70)})`],
+        [report.signin.blockedVisible && report.signin.frameHidden
+          && report.signin.actions.includes('blocked-open')
+          && report.signin.address.startsWith('https://accounts.google.com'),
+        `sign-in wall shows the notice with Open in new tab (“${report.signin.title}”)`],
       ];
-      if (report.extension) {
-        checks.push([!report.blocked.visible, 'github.com loads inside the Browser in the extension']);
-      } else {
-        checks.push([report.blocked.visible && report.blocked.title === 'This site blocks embedding'
-          && report.blocked.status === 'Blocked from embedding',
-        `github.com gets an in-page notice in the hosted build (“${report.blocked.title}”)`]);
-        checks.push([report.blocked.actions.join(',') === 'blocked-try,blocked-copy',
-          `notice only offers in-tab retry and copy (${report.blocked.actions.join(', ')})`]);
-        checks.push([report.tried.blockedHidden && report.tried.frameVisible
-          && report.tried.url.startsWith('https://github.com/'),
-        'Try to embed anyway attempts the frame inside the same tab']);
-      }
-      return checks;
     },
   },
   {

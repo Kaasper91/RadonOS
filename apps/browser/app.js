@@ -4,8 +4,8 @@ import { actionForEvent, comboFor, kbdHtml, paintShortcutHints } from '../../sha
 import { loadSettings, getSettings, updateSettings, onSettingsChange } from '../../shared/settings.js';
 import { initTheme } from '../../shared/theme.js';
 import { paintIcons, toast, escapeHtml, emptyState } from '../../shared/ui.js';
-import { isExtension, runtime, tabs as browserTabs } from '../../shared/platform.js';
-import { EMBED_BLOCKED } from '../../shared/framePolicy.js';
+import { isExtension, tabs as browserTabs } from '../../shared/platform.js';
+import { isEmbedDenied, isProxyUrl, proxyTarget, proxyUrl } from '../../shared/browserProxy.js';
 import * as FS from '../../shared/fs.js';
 import {
   addressesFromInput, extractUrls, hostLabel, isHttpUrl, isLocalPageUrl, localPageName,
@@ -35,23 +35,6 @@ let activeId = null;
 let seq = 0;
 let library = null;
 
-/**
- * Ask the extension to cover this tab with the session rule that strips
- * frame-blocking headers from subframes. Without an extension (hosted build)
- * or a browser without declarativeNetRequest there is no way to remove those
- * headers, so this resolves false and known frame-blockers get an in-page
- * notice. A failed attempt is retried on the next navigation.
- */
-async function ensureFrameUnlock() {
-  if (!isExtension) return false;
-  try {
-    const result = await runtime.send({ type: 'FRAME_UNLOCK' });
-    return result?.ok === true;
-  } catch {
-    return false;
-  }
-}
-
 /* ------------------------------------------------------------- utilities */
 function normalize(input) {
   return normalizeAddress(input);
@@ -65,18 +48,12 @@ function hostOf(url) {
   }
 }
 
-function isBlocked(url) {
-  const host = hostOf(url);
-  if (!host) return false;
-  if (EMBED_BLOCKED.has(host)) return true;
-  return [...EMBED_BLOCKED].some((domain) => host.endsWith(`.${domain}`));
-}
-
 const activeTab = () => tabList.find((tab) => tab.id === activeId) || null;
 
 function tabTitle(tab) {
   if (tab.local) return tab.local.name || 'Local page';
   if (isLocalPageUrl(tab.url)) return localPageName(tab.url) || 'Local page';
+  if (tab.pageTitle) return tab.pageTitle;
   const host = hostOf(tab.blockedUrl || tab.url).replace(/^www\./, '');
   return host || 'New tab';
 }
@@ -102,12 +79,15 @@ function createTab() {
   frame.hidden = true;
   frame.referrerPolicy = 'no-referrer';
   frame.setAttribute('sandbox', STANDARD_SANDBOX);
+  frame.setAttribute('allow', 'fullscreen; clipboard-read; clipboard-write; autoplay; encrypted-media; picture-in-picture');
   frameLayer.append(frame);
 
   const tab = {
     id: `tab-${++seq}`,
     url: null,
+    pageTitle: '',
     blockedUrl: null,
+    blockedReason: '',
     local: null,
     localPages: new Map(),
     objectUrl: null,
@@ -187,7 +167,7 @@ function activateTab(id) {
   setLoading(tab.loading);
   syncBookmarkButton();
   if (tab.blockedUrl) {
-    setStatus('Blocked from embedding', { url: tab.blockedUrl });
+    setStatus(blockedStatus(tab), { url: tab.blockedUrl });
   } else if (isLocalPageUrl(tab.url)) {
     setStatus(tab.loading ? 'Loading…' : 'Local page', { url: localPageName(tab.url) });
   } else if (tab.url) {
@@ -265,7 +245,9 @@ function showHome(tab = activeTab()) {
   }
   tab.local = null;
   tab.url = null;
+  tab.pageTitle = '';
   tab.blockedUrl = null;
+  tab.blockedReason = '';
   tab.loading = false;
   tab.slow = false;
   tab.frame.hidden = true;
@@ -305,7 +287,9 @@ function renderLocalPage(tab, { push = true, url = '' } = {}) {
   }
   tab.local = entry;
   tab.url = label;
+  tab.pageTitle = '';
   tab.blockedUrl = null;
+  tab.blockedReason = '';
   tab.slow = false;
   tab.loading = true;
   if (tab.objectUrl) URL.revokeObjectURL(tab.objectUrl);
@@ -367,16 +351,30 @@ async function openPathInTab(path, tab) {
   }
 }
 
-function renderBlocked(tab) {
-  const url = tab.blockedUrl;
-  $('#blocked-title').textContent = 'This site blocks embedding';
-  $('#blocked-text').innerHTML = isExtension
-    ? `<code>${escapeHtml(hostOf(url))}</code> forbids embedding. Reload the tab, or copy the URL and open it in a real tab.`
-    : `<code>${escapeHtml(hostOf(url))}</code> forbids embedding on a web page. Copy the URL, or use Open in a real tab.`;
+function blockedStatus(tab) {
+  if (tab.blockedReason === 'signin') return 'Needs a real tab';
+  if (tab.blockedReason === 'proxy') return 'Could not load this site';
+  return 'Blocked from embedding';
 }
 
-function showBlocked(tab, url) {
+function renderBlocked(tab) {
+  const url = tab.blockedUrl;
+  const host = `<code>${escapeHtml(hostOf(url))}</code>`;
+  if (tab.blockedReason === 'signin') {
+    $('#blocked-title').textContent = 'This page needs a real tab';
+    $('#blocked-text').innerHTML = `${host} is a sign-in or payment page. It cannot run inside the Browser window. Open it in a new tab to continue.`;
+  } else if (tab.blockedReason === 'proxy') {
+    $('#blocked-title').textContent = 'This site could not open here';
+    $('#blocked-text').innerHTML = `${host} did not load through the Browser proxy. Try again, or open it in a new tab.`;
+  } else {
+    $('#blocked-title').textContent = 'This site blocks embedding';
+    $('#blocked-text').innerHTML = `${host} refuses to open inside another window. Open it in a new tab, or try again.`;
+  }
+}
+
+function showBlocked(tab, url, { reason = 'policy' } = {}) {
   tab.blockedUrl = url;
+  tab.blockedReason = reason;
   tab.loading = false;
   tab.slow = false;
   tab.frame.hidden = true;
@@ -387,7 +385,7 @@ function showBlocked(tab, url) {
   renderView(tab);
   drawTabs();
   setLoading(false);
-  setStatus('Blocked from embedding', { url });
+  setStatus(blockedStatus(tab), { url });
   updateNavButtons();
   syncBookmarkButton();
 }
@@ -413,7 +411,9 @@ async function navigate(rawUrl, { push = true, force = false, tab = activeTab() 
     if (isHttpUrl(url)) library?.recordVisit(url, hostLabel(url));
   }
   tab.url = url;
+  tab.pageTitle = '';
   tab.blockedUrl = null;
+  tab.blockedReason = '';
 
   const visible = tab.id === activeId;
   if (visible) {
@@ -425,23 +425,18 @@ async function navigate(rawUrl, { push = true, force = false, tab = activeTab() 
     syncBookmarkButton();
   }
 
-  // The extension covers this tab before the frame loads: its session rule
-  // strips frame-blocking headers for every site, not only the known list.
-  const unlocks = await ensureFrameUnlock();
-  // The tab moved on while the capability was being checked.
-  if (tab.url !== url) return;
-  if (isLocalPageUrl(url)) return;
-
-  // Without the extension (or a browser that cannot strip headers), known
-  // frame-blockers get an in-page notice instead of a broken frame.
-  if (!force && isBlocked(url) && !unlocks) {
-    showBlocked(tab, url);
+  // Sign-in and payment walls cannot run inside any frame: show the notice
+  // with an "Open in new tab" button straight away.
+  if (!force && isEmbedDenied(url)) {
+    showBlocked(tab, url, { reason: 'signin' });
     return;
   }
 
+  // Every other site loads through the RadonOS proxy worker, which fetches
+  // the page server side without frame-blocking headers.
   tab.frame.setAttribute('sandbox', STANDARD_SANDBOX);
   tab.frame.hidden = false;
-  tab.frame.src = url;
+  tab.frame.src = proxyUrl(url);
   tab.loading = true;
   if (visible) {
     setLoading(true);
@@ -483,18 +478,99 @@ function onFrameLoad(tab) {
   }
 }
 
+/* ------------------------------------------------------ proxied pages */
+/**
+ * Pages loaded through the proxy talk to the Browser with postMessage:
+ *   navigate — the visitor clicked a link (or window.open): open it in this tab
+ *              or a new RadonOS tab and acknowledge so the page does not also
+ *              navigate its own frame.
+ *   push     — a single-page app changed its route: keep the address bar and
+ *              history in step.
+ *   ready    — the page (or its redirect) settled: sync address, title and the
+ *              tab's history entry.
+ *   error    — the proxy could not load the site: show the notice with the
+ *              "Open in new tab" button.
+ */
+function tabForSource(source) {
+  return tabList.find((tab) => tab.frame.contentWindow === source) || null;
+}
+
+function syncTabUrl(tab, incoming, { replace = false } = {}) {
+  if (!tab || isLocalPageUrl(tab.url)) return;
+  // Never put the proxy's own address in the address bar.
+  const rawUrl = isProxyUrl(incoming) ? proxyTarget(incoming) : incoming;
+  if (!isHttpUrl(rawUrl)) return;
+  const url = normalize(rawUrl);
+  if (!url || url === tab.url) return;
+  if (replace && tab.index >= 0) {
+    tab.history[tab.index] = url;
+  } else {
+    tab.history = tab.history.slice(0, tab.index + 1);
+    tab.history.push(url);
+    tab.index = tab.history.length - 1;
+    library?.recordVisit(url, hostLabel(url));
+  }
+  tab.url = url;
+  if (tab.id === activeId) {
+    address.value = url;
+    $('#address-shell').classList.toggle('secure', url.startsWith('https://'));
+    updateNavButtons();
+  }
+  drawTabs();
+}
+
+window.addEventListener('message', (event) => {
+  const data = event.data;
+  if (!data || typeof data !== 'object' || !data.__radon) return;
+  const tab = tabForSource(event.source);
+  if (!tab) return;
+  switch (data.__radon) {
+    case 'navigate': {
+      const url = normalize(String(data.url || ''));
+      if (!url || !isHttpUrl(url)) return;
+      if (data.target === '_blank') {
+        newTab(url);
+      } else {
+        try { event.source.postMessage({ __radon: 'ack' }, '*'); } catch { /* frame is gone */ }
+        void navigate(url, { tab });
+      }
+      break;
+    }
+    case 'push': {
+      syncTabUrl(tab, data.url, { replace: !!data.replace });
+      break;
+    }
+    case 'ready': {
+      if (data.url && isHttpUrl(data.url)) {
+        syncTabUrl(tab, data.url, { replace: true });
+      }
+      if (typeof data.title === 'string' && data.title.trim() && data.title.trim() !== tab.pageTitle) {
+        tab.pageTitle = data.title.trim();
+        drawTabs();
+      }
+      break;
+    }
+    case 'error': {
+      const url = isHttpUrl(data.url) ? data.url : (tab.url || '');
+      if (url) showBlocked(tab, url, { reason: 'proxy' });
+      break;
+    }
+    default: break;
+  }
+});
+
 function goBack() {
   const tab = activeTab();
   if (!tab || tab.index <= 0) return;
   tab.index -= 1;
-  void navigate(tab.history[tab.index], { push: false, tab });
+  void navigate(tab.history[tab.index], { push: false, force: true, tab });
 }
 
 function goForward() {
   const tab = activeTab();
   if (!tab || tab.index >= tab.history.length - 1) return;
   tab.index += 1;
-  void navigate(tab.history[tab.index], { push: false, tab });
+  void navigate(tab.history[tab.index], { push: false, force: true, tab });
 }
 
 function reload() {
@@ -817,6 +893,12 @@ $('#blocked-copy').addEventListener('click', async () => {
   } catch {
     toast(url, { title: 'URL', iconName: 'link' });
   }
+});
+$('#blocked-open').addEventListener('click', async () => {
+  const url = activeTab()?.blockedUrl;
+  if (!url) return;
+  await browserTabs.open(url);
+  toast('Opened in a new tab', { type: 'info', iconName: 'external' });
 });
 $('#blocked-try').addEventListener('click', () => {
   const tab = activeTab();

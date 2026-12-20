@@ -8,6 +8,9 @@
  *   node tools/browser-test.mjs
  */
 import {
+  PROXY_ORIGIN, proxyUrl, proxyTarget, isProxyUrl, isEmbedDenied,
+} from '../shared/browserProxy.js';
+import {
   MAX_BOOKMARKS, SEARCH_URL, LOCAL_PREFIX,
   decodeEntities, trimUrlTail, normalizeUrlToken, isHttpUrl, urlKey,
   extractUrls, looksLikeAddress, searchUrl, addressesFromInput, normalizeAddress,
@@ -130,6 +133,17 @@ check('JSON export round-trips through the parser', eq(
 const local = localPageUrl('My Page.html');
 check('local page URL encodes the file name', local === `${LOCAL_PREFIX}My%20Page.html` && isLocalPageUrl(local) && localPageName(local) === 'My Page.html');
 check('non-local URLs are not local pages', !isLocalPageUrl('https://example.com/') && localPageName('https://example.com/') === '');
+
+/* ------------------------------------------------------------- proxy */
+check('proxy URL mounts the real address on the proxy path', proxyUrl('https://en.wikipedia.org/wiki/Radon', PROXY_ORIGIN)
+  === `${PROXY_ORIGIN}/p/https://en.wikipedia.org/wiki/Radon`);
+check('proxy URL round-trips the real address',
+  proxyTarget(proxyUrl('https://github.com/a/b?x=1&y=2', PROXY_ORIGIN), PROXY_ORIGIN) === 'https://github.com/a/b?x=1&y=2');
+check('proxy URL detection rejects plain addresses',
+  isProxyUrl(proxyUrl('https://github.com/', PROXY_ORIGIN), PROXY_ORIGIN) && !isProxyUrl('https://github.com/', PROXY_ORIGIN));
+check('sign-in and payment walls are detected', isEmbedDenied('https://accounts.google.com/ServiceLogin')
+  && isEmbedDenied('https://www.paypal.com/checkout') && !isEmbedDenied('https://github.com/login')
+  && !isEmbedDenied('https://en.wikipedia.org/wiki/Radon'));
 
 const failed = results.filter((item) => !item.ok);
 console.log(`\n${results.length - failed.length}/${results.length} browser link checks passed`);
